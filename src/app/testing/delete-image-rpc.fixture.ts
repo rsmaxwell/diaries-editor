@@ -1,5 +1,5 @@
 // Synthetic 0030 Step 2 contract examples, NOT captures from an implemented handler.
-// Specification: parent change-control/in-progress/0030-.../RPC-CONTRACT.md.
+// Specification: independent change control, completed 0030 feature, RPC-CONTRACT.md.
 export interface DeleteImageContractCase {
   caseId: string;
   auth: 'editor' | 'missing' | 'expired' | 'inactive' | 'viewer';

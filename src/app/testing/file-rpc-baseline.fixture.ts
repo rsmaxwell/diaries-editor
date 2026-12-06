@@ -1,5 +1,5 @@
 // Generated from the 0024 Phase 1 MQTT capture by export-client-fixtures.cjs.
-// Test fixtures only; source capture and SHA-256 manifest are in parent change-control.
+// Test fixtures only; source capture and SHA-256 manifest are in the independent change-control records.
 export const fileRpcBaseline = [
   {
     "caseId": "list-empty-root",

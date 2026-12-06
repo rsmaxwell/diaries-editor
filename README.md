@@ -1,5 +1,7 @@
 # diaries-editor
 
+Historical change-control records are maintained outside the application Git repositories, in the independent change-control directory (on the primary Windows workstation: `C:\Users\Richard\change-control`). Paths beginning with `complete/` in historical evidence references are relative to that directory, not this repository.
+
 `diaries-editor` is the Angular/TypeScript browser client for the Diaries application.
 
 It provides the user interface for viewing and editing diaries, pages, fragments, marquees, and associated images. It communicates with the Java responder through MQTT RPC and subscribes to retained MQTT topic-tree objects to keep the UI synchronised with server state.
@@ -295,7 +297,7 @@ The durable implementation introduced or materially extended these areas:
 | `src/app/fragment/image-fragment-authoring-errors.ts` | deliberate 400/401/403/409/500 authoring diagnostics |
 | `src/app/dayview/` | mixed MARQUEE/IMAGE chronology, navigation and reorder regression coverage |
 
-The completed feature record and detailed evidence are under `change-control/complete/0027-FEAT - add ImageFragment editing to diaries-editor/`.
+The completed feature record and detailed evidence are in the independent change-control directory under `complete/0027-FEAT - add ImageFragment editing to diaries-editor/`.
 
 
 ### 0051 — IMAGE links, source Marquees and Day Reader media (21 Nov 2026)
@@ -304,7 +306,7 @@ The per-Fragment optional `imageLinkUrl` is separate from the reusable Image cat
 
 An IMAGE can have **zero or one same-Page source Marquee**. The selected IMAGE Fragment uses the ordinary Marquee add, move/resize and remove actions; removing its Marquee does not delete the IMAGE, link or catalogue Image. Legacy MARQUEE fragments retain their original flow. The editor's Day Reader displays **Image ID: N immediately after Position** and loads each catalogued IMAGE **beneath its header, above transcription**, independent of which fragment is selected. An unresolved Image should display an unavailable/no-Image state, not a fabricated link.
 
-Production first deployed the compatible client/responder/web with the 0051 extension-write gate disabled, then activated it on 21 November 2026 with client build-79, responder build-85 and reader build-9. The Step 5 cleanup retires both deployment gates; the new responder supports ordinary IMAGE authoring and IMAGE links/optional Marquees for authorised Editors without configuration switches. Old pre-extension responder/reader builds remain unsupported rollback targets after new-format records exist. See the parent `docs/IMAGE-FRAGMENT-AUTHORING.md` and 0051 change-control evidence.
+Production first deployed the compatible client/responder/web with the 0051 extension-write gate disabled, then activated it on 21 November 2026 with client build-79, responder build-85 and reader build-9. The Step 5 cleanup retires both deployment gates; the new responder supports ordinary IMAGE authoring and IMAGE links/optional Marquees for authorised Editors without configuration switches. Old pre-extension responder/reader builds remain unsupported rollback targets after new-format records exist. See the parent `docs/IMAGE-FRAGMENT-AUTHORING.md` and the independent completed 0051 change-control record.
 
 ## Development notes
 
