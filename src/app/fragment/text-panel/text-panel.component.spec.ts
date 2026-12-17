@@ -728,4 +728,140 @@ describe('TextPanelComponent', () => {
     component.ngOnDestroy();
   });
 
+  // ---------------------------------------------------------------------------
+  // 0069-FEAT: fragment-lock refresh, expiry and conflict actions
+  // ---------------------------------------------------------------------------
+
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  }
+
+  /** Select an unlocked fragment through the retained stream and type a draft, taking the lock. */
+  async function editingWithLock(updateResult$ = new Subject<Fragment>()) {
+    const harness = createComponent(updateResult$);
+    const { component, selectedFragment$ } = harness;
+    component.ngOnInit();
+    selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    component.form.get('body')!.setValue('<p>My draft</p>', { emitEvent: false });
+    (component as any).inputSinceLockRefresh = true; // what a keystroke records
+    (component as any).reconcileFragmentLock();       // what a keystroke triggers
+    await settle();
+    selectedFragment$.next(fragment());               // the Responder publishes the lock (user 7, session-1)
+    await settle();
+    return harness;
+  }
+
+  it('refreshes its lock at most once a minute and only after input (0069 E1)', async () => {
+    jasmine.clock().install();
+    try {
+      const { component, fragmentLockService } = await editingWithLock();
+      expect(component.isLockedByMe).toBeTrue();
+      expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS); // no input since the lock
+      await settle();
+      expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+      (component as any).inputSinceLockRefresh = true; // the user typed
+      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS);
+      await settle();
+      expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+      expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(17);
+
+      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS * 3); // walked away
+      await settle();
+      expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+      component.ngOnDestroy();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('does not re-take an expired lock from a retained notification, only on input (0069 E2)', async () => {
+    const { component, selectedFragment$, fragmentLockService } = await editingWithLock();
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    selectedFragment$.next(fragment({ lock: null })); // the Responder expired the lock
+    await settle();
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+    expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    expect(component.lockExpired).toBeTrue();
+    expect(component.retainedEditConflict).toBeFalse();
+
+    (component as any).reconcileFragmentLock(); // the user types again
+    await settle();
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+    expect(component.isLockedByMe).toBeTrue();
+    expect(component.lockExpired).toBeFalse();
+    component.ngOnDestroy();
+  });
+
+  it('re-takes an expired lock when Save is pressed, then saves (0069 E3)', async () => {
+    const updateResult$ = new Subject<Fragment>();
+    const { component, selectedFragment$, fragmentLockService, rpcService } = await editingWithLock(updateResult$);
+    selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    expect(component.lockExpired).toBeTrue();
+
+    const saving = component.onSave();
+    await settle();
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+    expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
+    updateResult$.next(fragment({ version: 5, text: '<p>My draft</p>', lock: null }));
+    expect(await saving).toBeTrue();
+    component.ngOnDestroy();
+  });
+
+  it('turns a save refused as out of date into the conflict state, keeping the draft (0069 E3)', async () => {
+    const updateResult$ = new Subject<Fragment>();
+    const { component, fragmentLockService } = await editingWithLock(updateResult$);
+    const saving = component.onSave();
+    updateResult$.error(new Error('Stale update. incoming version: 4, original version: 5'));
+    expect(await saving).toBeFalse();
+    await settle();
+    expect(component.retainedEditConflict).toBeTrue();
+    expect(component.saveError).toBeNull();
+    expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledWith(17);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1); // no re-lock while in conflict
+    component.ngOnDestroy();
+  });
+
+  it('Refresh discards the draft without asking and loads the latest version (0069 E5)', async () => {
+    const { component, selectedFragment$ } = await editingWithLock();
+    selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>', lock: null }));
+    await settle();
+    expect(component.retainedEditConflict).toBeTrue();
+
+    const confirmSpy = spyOn(window, 'confirm');
+    component.refreshFromServer();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(component.form.get('body')!.value).toBe('<p>Other edit</p>');
+    expect(component.fragment?.version).toBe(5);
+    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.hasEdits).toBeFalse();
+    component.ngOnDestroy();
+  });
+
+  it('Copy puts the draft on the clipboard and reports failure without losing it (0069 E5)', async () => {
+    const { component } = await editingWithLock();
+    const clipboard = {
+      write: jasmine.createSpy('write').and.resolveTo(),
+      writeText: jasmine.createSpy('writeText').and.resolveTo()
+    };
+    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue(clipboard as any);
+
+    await component.copyDraft();
+    expect(clipboard.write.calls.count() + clipboard.writeText.calls.count()).toBe(1);
+    expect(component.conflictActionMessage).toBe('Your text has been copied.');
+
+    clipboard.write.and.rejectWith(new Error('denied'));
+    clipboard.writeText.and.rejectWith(new Error('denied'));
+    await component.copyDraft();
+    expect(component.conflictActionMessage).toContain('Could not copy');
+    expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    component.ngOnDestroy();
+  });
+
 });

@@ -65,7 +65,22 @@ export class TextPanelComponent implements OnInit, OnDestroy {
   saveInFlight = false;
   saveError: string | null = null;
   retainedEditConflict = false;
+  /** 0069 E5: feedback for the Copy and Refresh conflict actions. */
+  conflictActionMessage: string | null = null;
   private saveFragmentIdInFlight: number | null = null;
+  /**
+   * 0069 E1: refresh the lock while the user types. The Responder expires a lock
+   * one timeout after its last refresh, so an editor left alone loses its lock,
+   * but never its text.
+   */
+  static readonly LOCK_REFRESH_INTERVAL_MS = 60_000;
+  private lockRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  private inputSinceLockRefresh = false;
+  /** 0069 E3: the fragment whose lock this editor last held (detects a lock that expired on the server). */
+  private lockHeldForFragmentId: number | null = null;
+  /** 0069 E5: latest retained (server) copy of the fragment, used by Refresh during a conflict. */
+  private latestServerFragment: Fragment | null = null;
+  private latestLegacyImageBaseUrl = '';
   private destroyed = false;
   private destroy$ = new Subject<void>();
   // Serialize lock/unlock RPCs per Fragment. Undo, re-edit and navigation can
@@ -184,6 +199,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
           diary.name
         );
         const legacyImageBaseChanged = this.legacyImageBaseUrl !== nextLegacyImageBaseUrl;
+        this.latestServerFragment = fragment ? { ...fragment } : null;
+        this.latestLegacyImageBaseUrl = nextLegacyImageBaseUrl;
 
         // A retained notification is not permission to replace a local draft
         // or rebase it onto a newer server version. Keep the edit baseline and
@@ -204,7 +221,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
             this.fragment = { ...local, lock: fragment.lock };
             this.currentFragment = this.fragment;
             this.updateEditorReadOnlyState();
-            if (this.hasEdits) this.reconcileFragmentLock();
+            // 0069 E2: a retained notification never (re)acquires a lock; only input or Save does.
+            if (this.hasEdits) this.reconcileFragmentLock(undefined, false);
             return;
           }
         }
@@ -240,6 +258,9 @@ export class TextPanelComponent implements OnInit, OnDestroy {
         if (switchingFragment) {
           this.saveError = null;
           this.retainedEditConflict = false;
+          this.conflictActionMessage = null;
+          this.lockHeldForFragmentId = null;
+          this.stopLockRefresh();
           this.datePickerOpen = false;
           this.failedLockForFragmentId = null;
         }
@@ -279,7 +300,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
         this.updateEditorReadOnlyState();
         // Do not release an already-owned lock merely because its retained
         // state arrived; only an edit/undo or a completed RPC triggers release.
-        if (this.hasEdits) this.reconcileFragmentLock();
+        // 0069 E2: nor (re)acquire one: only input or Save does.
+        if (this.hasEdits) this.reconcileFragmentLock(undefined, false);
       });
 
     // Reconcile the complete body/date dirty state on EVERY body change.
@@ -288,6 +310,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
       .pipe(auditTime(0), takeUntil(this.destroy$))
       .subscribe(() => {
         this.failedLockForFragmentId = null; // another edit permits a new attempt
+        this.inputSinceLockRefresh = true;
         this.reconcileFragmentLock();
       });
   }
@@ -296,6 +319,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     console.log(`TextPanelComponent.ngOnDestroy`);
 
     this.destroyed = true;
+    this.stopLockRefresh();
     this.unregisterSignOut?.();
     this.stopImageInsertionGuard?.();
     this.stopImageInsertionGuard = undefined;
@@ -411,6 +435,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.inputSinceLockRefresh = true;
     this.fragment.year = newDate.getFullYear();
     this.fragment.month = newDate.getMonth() + 1;
     this.fragment.day = newDate.getDate();
@@ -459,6 +484,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
   onSave(forSignOut = false): Promise<boolean> {
     if (this.signOutFrozen && !forSignOut) return Promise.resolve(false);
     if (this.retainedEditConflict) return Promise.resolve(false);
+    // 0069 E3: the lock expired while the user was away: re-take it, then save.
+    if (this.lockExpired && !this.saveInFlight) return this.relockThenSave(forSignOut);
 
     console.log('TextPanelComponent.onSave', {
       fragmentId: this.fragment?.id,
@@ -548,6 +575,9 @@ export class TextPanelComponent implements OnInit, OnDestroy {
           this.saveFragmentIdInFlight = null;
           console.log(`TextPanelComponent.onSave: error -> rolling back: ${err}`);
           this.saveError = `Unable to save fragment ${savedFragmentId}: ${err instanceof Error ? err.message : String(err)}. Your changes have not been saved; you can retry.`;
+          if (this.lockHeldForFragmentId === savedFragmentId) this.lockHeldForFragmentId = null;
+          // 0069 E3: the Responder refused a save based on an out-of-date version.
+          const staleVersion = String((err as any)?.message ?? err).includes('Stale update');
 
           const stillOnSavedFragment = this.fragment?.id === savedFragmentId;
 
@@ -572,6 +602,10 @@ export class TextPanelComponent implements OnInit, OnDestroy {
               emitEvent: false,
               emitModelToViewChange: true
             });
+            if (staleVersion) {
+              this.retainedEditConflict = true;
+              this.saveError = null; // the conflict alert explains what to do
+            }
           }
 
           /*
@@ -734,19 +768,127 @@ export class TextPanelComponent implements OnInit, OnDestroy {
   // Lock state changes
   // ---------------------------------------------------------------------------
 
+  /**
+   * 0069 E3: this editor held the lock, the Responder expired it while the user
+   * was away, and the user still has unsaved edits. The text is kept; the next
+   * input or Save re-takes the lock.
+   */
+  get lockExpired(): boolean {
+    const id = this.fragment?.id;
+    return id != null && this.lockHeldForFragmentId === id && this.hasEdits && !this.isLockedByMe
+      && !this.isLockedByOther && !this.lockOperations.has(id) && !this.saveInFlight;
+  }
+
+  private async relockThenSave(forSignOut: boolean): Promise<boolean> {
+    const id = this.fragment?.id;
+    if (id == null) return false;
+    this.failedLockForFragmentId = null;
+    await this.lockCurrentFragmentForBodyEdit(id);
+    if (this.destroyed || this.fragment?.id !== id || !this.isLockedByMe || this.retainedEditConflict) return false;
+    return this.onSave(forSignOut);
+  }
+
+  private startLockRefresh(): void {
+    if (this.lockRefreshTimer !== null || this.destroyed) return;
+    this.lockRefreshTimer = setInterval(() => this.refreshLockIfActive(), TextPanelComponent.LOCK_REFRESH_INTERVAL_MS);
+  }
+
+  private stopLockRefresh(): void {
+    if (this.lockRefreshTimer !== null) {
+      clearInterval(this.lockRefreshTimer);
+      this.lockRefreshTimer = null;
+    }
+  }
+
+  /** 0069 E1: refresh only if the user typed since the previous refresh. */
+  private refreshLockIfActive(): void {
+    const id = this.fragment?.id;
+    if (id == null || this.destroyed || !this.isLockedByMe) {
+      this.stopLockRefresh();
+      return;
+    }
+    if (!this.inputSinceLockRefresh || this.signOutFrozen || this.lockReconciliationSuspended
+        || this.saveInFlight || !this.hasEdits || this.lockOperations.has(id)) return;
+    this.inputSinceLockRefresh = false;
+    void this.lockCurrentFragmentForBodyEdit(id);
+  }
+
+  /** 0069 E5: copy the unsaved draft to the clipboard (HTML and plain text where supported). */
+  async copyDraft(): Promise<void> {
+    const html = (this.form.get('body')!.value as string) ?? '';
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const text = this.quill?.getText() ?? container.textContent ?? '';
+    try {
+      const clipboard = navigator.clipboard as Clipboard | undefined;
+      if (!clipboard) throw new Error('Clipboard not available');
+      if (typeof ClipboardItem !== 'undefined' && typeof clipboard.write === 'function') {
+        await clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        })]);
+      } else {
+        await clipboard.writeText(text);
+      }
+      this.conflictActionMessage = 'Your text has been copied.';
+    } catch (error) {
+      console.warn('TextPanelComponent.copyDraft: clipboard write failed', error);
+      this.conflictActionMessage = 'Could not copy automatically. Select the text in the editor and copy it before pressing Refresh.';
+    }
+  }
+
+  /** 0069 E5: discard the draft and load the latest saved version (no confirmation, owner decision 2026-12-16). */
+  refreshFromServer(): void {
+    const latest = this.latestServerFragment;
+    if (!latest || this.saveInFlight || this.signOutFrozen || this.fragment?.id !== latest.id) return;
+
+    this.legacyImageBaseUrl = this.latestLegacyImageBaseUrl;
+    this.fragment = { ...latest };
+    this.currentFragment = this.fragment;
+    this.originalYear = latest.year || 0;
+    this.originalMonth = latest.month || 0;
+    this.originalDay = latest.day || 0;
+    this.editorServerText = resolveLegacyFragmentHtml(latest.text, this.legacyImageBaseUrl);
+    this.invalidateCanonicalBodyCache();
+    this.form.get('body')!.setValue(this.editorServerText, { emitEvent: false, emitModelToViewChange: true });
+    this.form.markAsPristine();
+
+    const df = new DateFormatter(latest.year || 0, latest.month || 0, latest.day || 0);
+    this.formattedDate = df.formattedDate;
+    this.isDateValid = df.isDateValid;
+
+    this.retainedEditConflict = false;
+    this.saveError = null;
+    this.conflictActionMessage = null;
+    this.failedLockForFragmentId = null;
+    if (!this.isLockedByMe) {
+      this.lockHeldForFragmentId = null;
+      this.stopLockRefresh();
+    }
+    this.updateEditorReadOnlyState();
+    // No edits remain: releases this editor's lock if it still holds one.
+    this.reconcileFragmentLock('refreshed after conflict');
+  }
+
+  /** 0069: Save is shown only when there is something to save and it may be saved. */
+  get showSave(): boolean {
+    return !this.retainedEditConflict && !this.isLockedByOther && (this.hasEdits || this.saveInFlight);
+  }
+
   get isLockTransitioning(): boolean {
     return this.fragment != null && this.lockOperations.has(this.fragment.id);
   }
 
   /** An operation is never overtaken by another lock/unlock for the same id. */
-  private reconcileFragmentLock(unlockReason = 'edits undone'): void {
+  private reconcileFragmentLock(unlockReason = 'edits undone', allowAcquire = true): void {
     if (this.lockReconciliationSuspended || this.destroyed || !this.fragment || this.saveFragmentIdInFlight === this.fragment.id) return;
 
     const fragmentId = this.fragment.id;
     if (this.lockOperations.has(fragmentId)) return;
 
     if (this.hasEdits || this.datePickerOpen) {
-      if (!this.isLockedByMe && !this.isLockedByOther && this.failedLockForFragmentId !== fragmentId) {
+      if (allowAcquire && !this.retainedEditConflict && !this.isLockedByMe && !this.isLockedByOther
+          && this.failedLockForFragmentId !== fragmentId) {
         void this.lockCurrentFragmentForBodyEdit(fragmentId);
       }
     } else if (this.isLockedByMe) {
@@ -923,10 +1065,15 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     };
 
     this.currentFragment = this.fragment;
+    this.lockHeldForFragmentId = this.fragment.id;
+    this.inputSinceLockRefresh = false; // acquiring (or refreshing) the lock is itself a refresh
+    this.startLockRefresh();
     this.updateEditorReadOnlyState();
   }
 
   private markFragmentUnlocked(): void {
+    this.lockHeldForFragmentId = null;
+    this.stopLockRefresh();
     if (!this.fragment) return;
 
     this.fragment = {

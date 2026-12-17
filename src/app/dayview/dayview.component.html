@@ -2,7 +2,6 @@
   <section class="day-reader" [attr.aria-busy]="reorderInFlight" aria-labelledby="day-heading">
     <div class="reader-shell">
       <header class="day-heading" [class.is-invalid]="!isDateValid">
-        <p class="eyebrow">Diary day</p>
         <h1 id="day-heading">{{ formattedDate }}</h1>
 
         @if (!isDateValid) {
@@ -94,7 +93,6 @@
 } @else {
   <section class="empty-reader" aria-labelledby="no-date-heading">
     <div class="reader-shell">
-      <p class="eyebrow">Diary reader</p>
       <h1 id="no-date-heading">Choose a diary day</h1>
       <p>Select a fragment to view the transcription for its date.</p>
     </div>

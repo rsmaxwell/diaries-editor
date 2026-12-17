@@ -33,14 +33,6 @@
 
 .heading-group { min-width: 0; }
 
-.eyebrow {
-  margin: 0 0 0.2rem;
-  color: tokens.$diaries-accent;
-  font: 700 0.7rem/1.2 tokens.$diaries-font-ui;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .title-row {
   display: flex;
   align-items: baseline;
@@ -138,26 +130,36 @@
   }
 }
 
-.lock-info-button.locked-by-me {
-  border-color: tokens.$diaries-accent;
-  background: tokens.$diaries-selected;
-  color: tokens.$diaries-accent-dark;
-  opacity: 1;
+/* 0069: action buttons. Copy and Refresh (conflict) are green, Save is blue. */
+$action-green: #2e7d32;
+$action-green-dark: #1b5e20;
+$action-blue: #1565c0;
+$action-blue-dark: #0d47a1;
+
+.btn-copy,
+.btn-refresh {
+  border-color: $action-green;
+  background: $action-green;
+  color: #fff;
+
+  &:hover:not(:disabled) { background: $action-green-dark; border-color: $action-green-dark; }
 }
 
-.lock-info-button.locked-by-other {
-  border-color: tokens.$diaries-line;
-  background: color-mix(in srgb, tokens.$diaries-selected 55%, tokens.$diaries-surface);
-  color: tokens.$diaries-muted;
-  opacity: 1;
+.save-button {
+  border-color: $action-blue;
+  background: $action-blue;
+  color: #fff;
+
+  &:hover:not(:disabled) { background: $action-blue-dark; border-color: $action-blue-dark; }
 }
 
-.save-button.active {
-  border-color: tokens.$diaries-accent;
-  background: tokens.$diaries-accent;
-  color: tokens.$diaries-surface;
+/* 0069: second row for status and information. */
+.status-row {
+  flex: 0 0 auto;
+  padding: 0.6rem 1rem 0;
+  background: tokens.$diaries-surface;
 
-  &:hover { background: tokens.$diaries-accent-dark; }
+  .panel-status:last-child { margin-bottom: 0.6rem; }
 }
 
 .body {
@@ -175,13 +177,32 @@
   flex: 0 0 auto;
   margin: 0 0 0.75rem;
   padding: 0.55rem 0.7rem;
-  border-left: 3px solid tokens.$diaries-accent;
   background: tokens.$diaries-paper;
   color: tokens.$diaries-muted;
   font: 0.8rem/1.4 tokens.$diaries-font-ui;
 }
 
-.save-status { border-left-color: tokens.$diaries-focus; }
+/* 0069 E9: status messages coloured by severity: information cyan, problems light red. */
+$status-info-bg: #e0f7fa;
+$status-info-border: #00838f;
+$status-info-text: #004d55;
+$status-severe-bg: #fdecea;
+$status-severe-border: #c62828;
+$status-severe-text: #8b1a1a;
+
+.status-info {
+  border: 1px solid $status-info-border;
+  border-radius: 4px;
+  background: $status-info-bg;
+  color: $status-info-text;
+}
+
+.status-severe {
+  border: 1px solid $status-severe-border;
+  border-radius: 4px;
+  background: $status-severe-bg;
+  color: $status-severe-text;
+}
 
 .body form,
 .body quill-editor {
@@ -258,4 +279,8 @@
   .row-actions { margin-left: 0; }
 }
 
-.save-error { color: #a82020; font-weight: 600; padding: .65rem; }
+.save-error { font-weight: 600; padding: .65rem; }
+
+/* 0069 E5: conflict alert text */
+.conflict-notice p { margin: 0 0 0.35rem; }
+.conflict-notice p:last-child { margin-bottom: 0; }

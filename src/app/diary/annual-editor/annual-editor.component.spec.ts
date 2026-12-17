@@ -271,6 +271,10 @@ describe('AnnualEditorComponent (0054)', () => {
     component.suspendForSignOut();
     const cleanup = component.releaseLocksForSignOut();
     expect(locks.unlockFragment).not.toHaveBeenCalled();
+    // 0069 E3: save first re-takes the lock, so the update request is sent one step later.
+    for (let i = 0; i < 20 && !rpc.updateFragment$.calls.any(); i++) await Promise.resolve();
+    expect(rpc.updateFragment$).toHaveBeenCalled();
+    expect(locks.unlockFragment).not.toHaveBeenCalled();
     pending.next(item); pending.complete();
     expect(await save).toBeTrue();
     await cleanup;
@@ -358,6 +362,51 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(component.editText).toBe('<p>Draft</p>');
     expect(await component.save(item)).toBeFalse();
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
+  });
+
+  // 0069-FEAT: lock refresh while editing, and re-take before saving
+  it('refreshes the annual edit lock only after the edit changes (0069 E1)', async () => {
+    jasmine.clock().install();
+    try {
+      const { component, locks } = fixture();
+      await component.beginEdit(fragment());
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+      component.editText = '<p>Changed</p>';
+      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS * 3);
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+      await component.cancel();
+      component.editText = '<p>After cancel</p>';
+      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('re-takes the lock before every annual save, as it may have expired (0069 E3)', async () => {
+    const { component, locks, rpc } = fixture();
+    const item = fragment();
+    await component.beginEdit(item);
+    component.editText = '<p>Edited</p>';
+    expect(await component.save(item)).toBeTrue();
+    expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
+    expect(rpc.updateFragment$).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the annual buffer when the expired lock was taken by someone else (0069 E3)', async () => {
+    const { component, locks, rpc } = fixture();
+    const item = fragment();
+    await component.beginEdit(item);
+    component.editText = '<p>Edited</p>';
+    locks.lockFragmentForEdit.and.resolveTo(false);
+    expect(await component.save(item)).toBeFalse();
+    expect(rpc.updateFragment$).not.toHaveBeenCalled();
+    expect(component.editingId).toBe(item.id);
+    expect(component.editText).toBe('<p>Edited</p>');
   });
 
 });

@@ -52,6 +52,13 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   private pendingGroupRefresh = false;
   private leaving = false;
   private editLockHeld = false;
+  /**
+   * 0069 E1: refresh the edit lock at most once a minute while the text or link
+   * changes. An editor left alone loses its lock on the server; Save re-takes it.
+   */
+  static readonly LOCK_REFRESH_INTERVAL_MS = 60_000;
+  private lockRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  private lastRefreshedEdit = '';
   signOutSuspended = false;
   private unregisterSignOut?: () => void;
   private originalEditFragment: Fragment | null = null;
@@ -342,6 +349,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
         this.editText = this.originalEditHtml;
         this.editQuill = null;
         this.editImageLinkUrl = fragment.imageLinkUrl ?? '';
+        this.startLockRefresh();
       }
     } finally { this.finishOperation(); }
   }
@@ -352,11 +360,11 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     this.busy = true;
     this.saveError = null;
     try {
-      if (!this.editLockHeld) {
-        if (!await this.locks.lockFragmentForEdit(fragment.id))
-          throw new Error('Unable to reacquire annual Fragment lock');
-        this.editLockHeld = true;
-      }
+      // 0069 E3: always (re)take the lock before writing. It may have expired on
+      // the server while the editor was idle; for a held lock this is a refresh.
+      if (!await this.locks.lockFragmentForEdit(fragment.id))
+        throw new Error('Unable to reacquire annual Fragment lock');
+      this.editLockHeld = true;
       if (fragment.type === 'IMAGE') {
         const requestedLink = this.editImageLinkUrl.trim();
         const existingLink = fragment.imageLinkUrl ?? '';
@@ -380,6 +388,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       this.editLockHeld = false;
       this.editingId = null;
       this.editQuill = null;
+      this.stopLockRefresh();
       return true;
     } catch (err) {
       this.saveError = `Unable to save fragment ${fragment.id}: ${err instanceof Error ? err.message : String(err)}. Your changes have not been saved.`;
@@ -389,6 +398,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
         if (await this.locks.unlockFragment(this.editingId, 'failed annual save after navigation')) {
           this.editLockHeld = false;
           this.editingId = null;
+          this.stopLockRefresh();
         }
         else this.alerts.error('Unable to release annual Fragment lock on navigation');
       }
@@ -403,6 +413,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       if (!this.editLockHeld || await this.locks.unlockFragment(this.editingId, 'cancel annual edit')) {
         this.editLockHeld = false;
         this.editingId = null;
+        this.stopLockRefresh();
         this.editQuill = null;
         this.saveError = null;
         if (!this.deferredDiaryChange) {
@@ -450,7 +461,39 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     }
   }
 
+  private editSnapshot(): string {
+    return JSON.stringify([this.editText ?? '', this.editImageLinkUrl ?? '']);
+  }
+
+  private startLockRefresh(): void {
+    this.stopLockRefresh();
+    this.lastRefreshedEdit = this.editSnapshot();
+    this.lockRefreshTimer = setInterval(() => this.refreshLockIfActive(), AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+  }
+
+  private stopLockRefresh(): void {
+    if (this.lockRefreshTimer !== null) {
+      clearInterval(this.lockRefreshTimer);
+      this.lockRefreshTimer = null;
+    }
+  }
+
+  /** 0069 E1: refresh only if the edit changed since the previous refresh. */
+  private refreshLockIfActive(): void {
+    const id = this.editingId;
+    if (id === null || this.leaving) {
+      this.stopLockRefresh();
+      return;
+    }
+    if (!this.editLockHeld || this.busy || this.signOutSuspended || this.contextConflict) return;
+    const snapshot = this.editSnapshot();
+    if (snapshot === this.lastRefreshedEdit) return;
+    this.lastRefreshedEdit = snapshot;
+    void this.locks.lockFragmentForEdit(id);
+  }
+
   ngOnDestroy(): void {
+    this.stopLockRefresh();
     this.unregisterSignOut?.();
     for (const stop of this.imageInsertionGuards.values()) stop();
     this.imageInsertionGuards.clear();

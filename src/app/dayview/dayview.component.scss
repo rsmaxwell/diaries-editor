@@ -39,20 +39,10 @@
   }
 }
 
-.eyebrow {
-  margin: 0 0 0.25rem;
-  color: tokens.$diaries-muted;
-  font-family: tokens.$diaries-font-metadata;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .date-warning,
 .reorder-status,
 .empty-state,
-.empty-reader p:not(.eyebrow) {
+.empty-reader p {
   font-family: tokens.$diaries-font-ui;
 }
 
@@ -321,7 +311,7 @@
   line-height: 1.1;
 }
 
-.empty-reader p:not(.eyebrow) {
+.empty-reader p {
   margin: 0;
   line-height: 1.55;
 }
