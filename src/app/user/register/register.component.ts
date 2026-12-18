@@ -20,6 +20,7 @@ import { MqttService } from '../../mqtt/mqtt.service';
 import { AccessTokenService } from '../token/accessTokenService';
 import { ReplyHandler } from '../../utilities/replyHandler';
 import { Constants } from '../../utilities/constants';
+import { describeRegistrationError, escapeHtml } from './registration-reason';
 
 @Component({
   selector: 'app-register.page',
@@ -68,7 +69,7 @@ export class RegisterComponent implements OnDestroy {
   ])
   knownas = new FormControl('', [
     Validators.required,
-    Validators.minLength(2),
+    Validators.minLength(3),
     Validators.maxLength(20),
   ])
   phone = new FormControl('', [
@@ -78,6 +79,7 @@ export class RegisterComponent implements OnDestroy {
   ])
   password = new FormControl('', [
     Validators.required,
+    Validators.maxLength(64),
     PasswordStrength.createValidator()
   ]);
 
@@ -122,7 +124,14 @@ export class RegisterComponent implements OnDestroy {
       },
       error: (err) => {
         console.log(`RegisterComponent.onSubmit: error registering: '${err}'`)
-        this.alertService.error(err);
+        // 0084-DEF: word the Responder's reason; mark the field at fault (F2).
+        const problem = describeRegistrationError(err);
+        this.alertService.error(escapeHtml(problem.message));
+        if (problem.field) {
+          const control = this.form.controls[problem.field];
+          control.setErrors({ ...(control.errors ?? {}), server: problem.message });
+          control.markAsTouched();
+        }
       }
     })
   }
@@ -137,6 +146,10 @@ export class RegisterComponent implements OnDestroy {
   }
 
   getErrorMessage(formControl: FormControl) {
+    // 0084-DEF: the Responder's reason for this field; cleared when the field is edited.
+    if (formControl.hasError('server')) {
+      return formControl.errors!['server'];
+    }
     if (formControl.hasError('required')) {
       return "This field is required";
     }
