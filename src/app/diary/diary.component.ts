@@ -12,6 +12,7 @@ import { Page } from '../model/page';
 import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { RpcService } from '../mqtt/rpc.service';
 import { ModelContext } from '../model/model-context';
+import { alertText } from '../utilities/rpc-reason';
 
 
 
@@ -142,14 +143,14 @@ export class DiaryComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             console.log(`NormalisePages failed: ${err}`)
-            this.alertService.error(err);
+            this.alertService.error(alertText(err, 'Could not renumber the pages'));
           }
         });
 
       },
       error: (err) => {
         console.log(`UpdatePage failed: ${err}`)
-        this.alertService.error(err);
+        this.alertService.error(alertText(err, 'Could not save the page'));
       }
     });
   }

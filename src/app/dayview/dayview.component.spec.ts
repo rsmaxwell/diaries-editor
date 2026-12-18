@@ -10,7 +10,7 @@ import { CatalogueImage } from '../model/image';
 import { FragmentLockService } from '../fragment/fragment-lock.service';
 import { Fragment, UpdateFragmentRequest } from '../model/fragment';
 import { ModelContext } from '../model/model-context';
-import { RpcService } from '../mqtt/rpc.service';
+import { RpcError, RpcService } from '../mqtt/rpc.service';
 import { DayviewComponent } from './dayview.component';
 
 describe('DayviewComponent', () => {
@@ -418,7 +418,7 @@ describe('DayviewComponent', () => {
 
   it('restores the original order and unlocks after an update failure', async () => {
     const fragments = [fragment(1, 1), fragment(2, 2), fragment(3, 3)];
-    const error = new Error('update failed');
+    const error = new RpcError(409, 'fragmentChanged', undefined, ['3']);
     component.dataSource.data = fragments;
     fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
     fragmentLockService.unlockFragmentAfterFailedEdit.and.resolveTo();
@@ -430,7 +430,9 @@ describe('DayviewComponent', () => {
     expect(component.dataSource.data).toEqual(fragments);
     expect(component.dataSource.data.map(item => item.sequence)).toEqual([1, 2, 3]);
     expect(alertService.error).toHaveBeenCalledTimes(1);
-    expect(alertService.error.calls.mostRecent().args[0] as unknown).toBe(error);
+    // 0088-FEAT: the alert shows the Responder's reason.
+    expect(alertService.error.calls.mostRecent().args[0] as unknown)
+      .toBe('Fragment 3 was changed by someone else. Refresh and try again.');
     expect(component.reorderInFlight).toBeFalse();
   });
 

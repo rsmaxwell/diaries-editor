@@ -24,6 +24,7 @@ import { ImageFragmentReferenceComponent } from './image-fragment-reference.comp
 import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { imageFragmentAuthoringErrorMessage } from './image-fragment-authoring-errors';
+import { alertText } from '../utilities/rpc-reason';
 
 
 @Component({
@@ -754,7 +755,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.router.navigate(['/diary', diary.id, page.id, fragment.id]);
       this.alertService.info(`Marquee ${m.id} added`);
     } catch (err) {
-      this.alertService.error('Could not add marquee. Refresh and check the selected Fragment before retrying.');
+      this.alertService.error(alertText(err, 'Could not add the marquee'));
     } finally {
       if (!committed) await this.fragmentLockService.unlockFragmentAfterFailedEdit(fragment.id);
     }
@@ -824,7 +825,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.router.navigate(['/diary', diary.id, page.id, fragment.id]);
       this.alertService.info(`Marquee ${id} deleted`);
     } catch (err) {
-      this.alertService.error('Could not delete marquee. Refresh before trying again.');
+      this.alertService.error(alertText(err, 'Could not delete the marquee'));
     } finally {
       if (!committed) await this.fragmentLockService.unlockFragmentAfterFailedEdit(fragment.id);
     }

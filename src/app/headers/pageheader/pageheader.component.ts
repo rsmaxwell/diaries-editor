@@ -19,6 +19,7 @@ import { AsyncPipe } from '@angular/common';
 import { Fragment, hasAuthoritativePage, isMarqueeFragment, isImageFragment } from '../../model/fragment';
 import { ImageFragmentActionStateService } from '../../fragment/image-fragment-action-state.service';
 import { Marquee } from '../../model/marquee';
+import { alertText } from '../../utilities/rpc-reason';
 
 
 @Component({
@@ -271,7 +272,7 @@ export class PageheaderComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Upload failed:', err);
-          this.alertService.error('Could not upload the image or refresh the folder. Please try again.');
+          this.alertService.error(alertText(err, 'Could not upload the image or refresh the folder'));
         }
       });
     };

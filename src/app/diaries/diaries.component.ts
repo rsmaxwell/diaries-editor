@@ -10,6 +10,7 @@ import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-
 import { RpcService } from '../mqtt/rpc.service';
 import { AlertService } from '../alerts/alert.service';
 import { ModelContext } from '../model/model-context';
+import { alertText } from '../utilities/rpc-reason';
 
 @Component({
   selector: 'app-diaries',
@@ -101,14 +102,14 @@ export class DiariesComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             console.log(`NormaliseDiaries failed: ${err}`)
-            this.alertService.error(err);
+            this.alertService.error(alertText(err, 'Could not renumber the diaries'));
           }
         });
 
       },
       error: (err) => {
         console.log(`UpdateDiary failed: ${err}`)
-        this.alertService.error(err);
+        this.alertService.error(alertText(err, 'Could not save the diary'));
       }
     });
   }

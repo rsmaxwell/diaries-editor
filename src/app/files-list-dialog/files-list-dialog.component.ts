@@ -22,6 +22,7 @@ import {
   switchMap, map, catchError, finalize, tap, shareReplay,
   distinctUntilChanged, startWith
 } from 'rxjs/operators';
+import { describeRpcError } from '../utilities/rpc-reason';
 
 type ViewMode = 'large' | 'medium' | 'small' | 'list' | 'details';
 
@@ -107,13 +108,20 @@ export class FilesListDialogComponent implements OnInit {
           };
           this.deletionError = err?.status === 409
             ? this.imageDeletionConflictMessage(err)
-            : messages[err?.status] ?? 'Deletion could not be confirmed. Refresh the folder to check before retrying.';
+            : messages[err?.status] ?? describeRpcError(err, 'Deletion could not be confirmed');
         }
       });
     });
   }
 
   private imageDeletionConflictMessage(err: any): string {
+    // 0088-FEAT: the reason code says which conflict it is.
+    if (err?.reason === 'imageReferenced') {
+      return 'This Image is still referenced by one or more Fragments. Clear or delete every Fragment reference before deleting the Image.';
+    }
+    if (err?.reason === 'imageFileMissing') {
+      return 'This Image cannot be deleted because its catalogued file is missing. Refresh and reconcile the Image catalogue before retrying.';
+    }
     try {
       const payloadText = err?.payload?.toString?.();
       const payload = payloadText ? JSON.parse(payloadText) : null;

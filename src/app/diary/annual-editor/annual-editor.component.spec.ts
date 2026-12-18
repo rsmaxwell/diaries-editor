@@ -1,6 +1,7 @@
 import { EditorSignOutService } from '../../user/signout/editor-sign-out.service';
 import { of, Subject, throwError } from 'rxjs';
 import { Fragment } from '../../model/fragment';
+import { RpcError } from '../../mqtt/rpc.service';
 import { AnnualEditorComponent } from './annual-editor.component';
 import { TEXT_EDITOR_MODULES } from '../../fragment/quill-text-toolbar';
 import { FragmentReorderService } from '../../fragment/fragment-reorder.service';
@@ -86,12 +87,12 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment();
     await component.beginEdit(item);
     component.editText = '<p>Edited</p>';
-    rpc.updateFragment$.and.returnValue(throwError(() => new Error('RPC unavailable')));
+    rpc.updateFragment$.and.returnValue(throwError(() => new RpcError(409, 'fragmentLocked')));
     await component.save(item);
     expect(component.editingId).toBe(54);
     expect(component.editText).toBe('<p>Edited</p>');
     expect(alerts.error).toHaveBeenCalled();
-    expect(component.saveError).toContain('RPC unavailable');
+    expect(component.saveError).toContain('Someone else is editing this fragment.');
     rpc.updateFragment$.and.returnValue(of(item));
     await component.save(item);
     expect(component.editingId).toBeNull();

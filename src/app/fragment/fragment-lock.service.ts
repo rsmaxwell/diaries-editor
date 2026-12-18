@@ -4,6 +4,7 @@ import { RpcService } from '../mqtt/rpc.service';
 import { AlertService } from '../alerts/alert.service';
 import { RpcError } from '../mqtt/rpc.service';
 import { HttpStatusCode } from '@angular/common/http';
+import { alertText } from '../utilities/rpc-reason';
 
 @Injectable({
     providedIn: 'root'
@@ -32,7 +33,7 @@ export class FragmentLockService {
                     `FragmentLockService: fragment ${fragmentId} is already locked by another session`
                 );
 
-                this.alertService.info('This fragment is already locked by another session');
+                this.alertService.info(alertText(err));
                 return false;
             }
 
@@ -41,7 +42,7 @@ export class FragmentLockService {
                 err
             );
 
-            this.alertService.error('Could not lock the fragment');
+            this.alertService.error(alertText(err, 'Could not lock the fragment'));
             return false;
         }
     }

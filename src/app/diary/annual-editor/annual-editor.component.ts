@@ -18,6 +18,7 @@ import { FragmentLockService } from '../../fragment/fragment-lock.service';
 import { FragmentReorderService } from '../../fragment/fragment-reorder.service';
 import { EditorSignOutService } from '../../user/signout/editor-sign-out.service';
 import { AlertService } from '../../alerts/alert.service';
+import { alertText, describeRpcError, escapeHtml } from '../../utilities/rpc-reason';
 
 /** Year-owned editorial material; deliberately distinct from Page/Marquee editing. */
 @Component({
@@ -250,7 +251,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
         this.datedFragments = items;
         this.initialiseYearFromDated();
       },
-      error: err => this.alerts.error(err instanceof Error ? err.message : String(err))
+      error: err => this.alerts.error(alertText(err, 'Could not load the fragments'))
     });
   }
 
@@ -286,7 +287,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       takeUntil(this.destroyed)
     ).subscribe({
       next: items => this.acceptGroup(items, year, placement),
-      error: err => this.alerts.error(err instanceof Error ? err.message : String(err))
+      error: err => this.alerts.error(alertText(err, 'Could not load the fragments'))
     });
   }
 
@@ -327,7 +328,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       this.newImageId = null;
       this.newImageLinkUrl = '';
       return true;
-    } catch (err) { this.alerts.error(err instanceof Error ? err.message : String(err)); return false; }
+    } catch (err) { this.alerts.error(alertText(err, 'Could not add the fragment')); return false; }
     finally { this.finishOperation(); }
   }
 
@@ -391,8 +392,8 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       this.stopLockRefresh();
       return true;
     } catch (err) {
-      this.saveError = `Unable to save fragment ${fragment.id}: ${err instanceof Error ? err.message : String(err)}. Your changes have not been saved.`;
-      this.alerts.error(this.saveError);
+      this.saveError = `Unable to save fragment ${fragment.id}. ${describeRpcError(err)} Your changes have not been saved.`;
+      this.alerts.error(escapeHtml(this.saveError));
       // Keep the buffer for retry while mounted; a destroyed editor must release its lock.
       if (this.leaving && this.editingId !== null && this.editLockHeld) {
         if (await this.locks.unlockFragment(this.editingId, 'failed annual save after navigation')) {
@@ -434,7 +435,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       if (!acquired) return;
       await firstValueFrom(this.rpc.deleteFragment$(fragment.id).pipe(take(1)));
       acquired = false;
-    } catch (err) { this.alerts.error(err instanceof Error ? err.message : String(err)); }
+    } catch (err) { this.alerts.error(alertText(err, 'Could not delete the fragment')); }
     finally {
       if (acquired) await this.locks.unlockFragmentAfterFailedEdit(fragment.id);
       this.finishOperation();
@@ -454,7 +455,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       if (!saved) this.fragments = plan.original;
     } catch (err) {
       this.fragments = plan.original;
-      this.alerts.error(`Unable to reorder annual fragments: ${err instanceof Error ? err.message : String(err)}`);
+      this.alerts.error(alertText(err, 'Could not reorder the annual fragments'));
     } finally {
       this.reorderInFlight = false;
       this.finishOperation();

@@ -15,6 +15,7 @@ import { FragmentReorderService } from '../fragment/fragment-reorder.service';
 import { ConfigService } from '../config/config.service';
 import { buildLegacyImageBaseUrl, LegacyFragmentHtmlPipe } from '../utilities/legacy-fragment-html.pipe';
 import { buildCatalogueImageUrl } from '../utilities/catalogue-image-url';
+import { alertText } from '../utilities/rpc-reason';
 
 interface ReaderImagePreview {
   url: string | null;
@@ -206,7 +207,7 @@ export class DayviewComponent implements OnInit, OnDestroy {
       );
     }
     else {
-      this.alertService.error(err);
+      this.alertService.error(alertText(err));
     }
   }
 

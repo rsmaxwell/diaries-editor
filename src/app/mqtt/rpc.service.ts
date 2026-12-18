@@ -35,14 +35,29 @@ export class StaleAuthenticationError extends Error {
     constructor() { super('Authentication session changed'); this.name = 'StaleAuthenticationError'; }
 }
 
+/**
+ * A failed RPC. 0088-FEAT: `reason` is the reply's reason code and `values` its values (see
+ * utilities/rpc-reason.ts); for failures on this side `status` is undefined and `reason` is
+ * 'Timeout' or a short description.
+ */
 export class RpcError extends Error {
+    public readonly values: readonly string[];
+
     constructor(
         public readonly status: number | undefined,
-        public readonly statusMessage: string | undefined,
-        public readonly payload?: Buffer
+        public readonly reason: string | undefined,
+        public readonly payload?: Buffer,
+        values?: readonly (string | null | undefined)[] | null
     ) {
-        super(`Status ${status}: ${statusMessage}`);
+        const list = Array.isArray(values) ? values.map(v => (v === null || v === undefined ? '' : String(v))) : [];
+        super(`Status ${status}: ${reason}${list.length ? ' [' + list.join(', ') + ']' : ''}`);
         this.name = 'RpcError';
+        this.values = list;
+    }
+
+    /** The reason, under its mqtt-rpc 0.0.11 name. */
+    get statusMessage(): string | undefined {
+        return this.reason;
     }
 }
 
@@ -169,7 +184,7 @@ export class RpcService {
 
         if (!status || status.code !== HttpStatusCode.Ok) {
             handler.observer.error(
-                new RpcError(status?.code, status?.message, payload)
+                new RpcError(status?.code, status?.reason ?? status?.message, payload, status?.values)
             );
             return;
         }

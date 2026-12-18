@@ -1,4 +1,3 @@
-import { Buffer } from 'buffer';
 import { of, throwError } from 'rxjs';
 
 import { RpcError } from '../../mqtt/rpc.service';
@@ -49,11 +48,10 @@ describe('RegisterComponent', () => {
     expect(component.password.hasError('maxlength')).toBeTrue();
   });
 
-  // 0084-DEF F1/F2: the Responder's reason is worded and shown on the field at fault.
+  // 0084-DEF F1/F2, 0088-FEAT: the Responder's reason is worded and shown on the field at fault.
   it('shows the reason and marks the field at fault, keeping the entries', () => {
     const error = jasmine.createSpy('error');
-    const refusal = new RpcError(400, 'bad request',
-      Buffer.from(JSON.stringify({ code: 'badPhone', values: ['phone'] })));
+    const refusal = new RpcError(400, 'fieldBadPhone', undefined, ['phone']);
     const component = createComponent({ register$: () => throwError(() => refusal) }, { error });
     fillValidForm(component);
 
@@ -89,8 +87,7 @@ describe('RegisterComponent', () => {
 
   it('shows a reason without a field in the alert only', () => {
     const error = jasmine.createSpy('error');
-    const refusal = new RpcError(400, 'bad request',
-      Buffer.from(JSON.stringify({ code: 'alreadyRegistered', values: [] })));
+    const refusal = new RpcError(400, 'alreadyRegistered');
     const component = createComponent({ register$: () => throwError(() => refusal) }, { error });
     fillValidForm(component);
 

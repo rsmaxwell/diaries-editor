@@ -20,6 +20,7 @@ import { ConfigService } from '../../config/config.service';
 import { MqttService } from '../../mqtt/mqtt.service';
 import { ReplyHandler } from '../../utilities/replyHandler';
 import { Constants } from '../../utilities/constants';
+import { alertText } from '../../utilities/rpc-reason';
 
 @Component({
   selector: 'app-signin.page',
@@ -107,7 +108,7 @@ export class SigninComponent implements OnDestroy {
       error: (err) => {
         if (generation !== this.accessTokenService.authenticationGeneration) return;
         console.log(`SigninComponent.onSubmit: error: ${err}`)
-        this.alertService.error(err);
+        this.alertService.error(alertText(err));
       }
     });
   }

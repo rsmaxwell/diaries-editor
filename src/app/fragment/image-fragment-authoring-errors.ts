@@ -1,3 +1,5 @@
+import { describeRpcError } from '../utilities/rpc-reason';
+
 export type ImageFragmentAuthoringOperation = 'create' | 'image-reference';
 
 /**
@@ -25,7 +27,7 @@ export function imageFragmentAuthoringErrorMessage(
       case undefined:
         return 'Could not confirm whether the Image Fragment was created. Refresh before retrying.';
       default:
-        return 'Could not add the Image Fragment. Refresh and try again.';
+        return describeRpcError(err, 'Could not add the Image Fragment');
     }
   }
 
@@ -42,6 +44,6 @@ export function imageFragmentAuthoringErrorMessage(
     case undefined:
       return 'Could not confirm whether the Image reference was changed. Refresh the Fragment before retrying.';
     default:
-      return 'Could not update the Image reference. Refresh and try again.';
+      return describeRpcError(err, 'Could not update the Image reference');
   }
 }

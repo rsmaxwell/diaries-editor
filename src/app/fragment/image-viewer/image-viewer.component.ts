@@ -26,6 +26,7 @@ import { AddFragmentRequest, Fragment, isImageFragment, isMarqueeFragment } from
 import { AccessTokenService } from '../../user/token/accessTokenService';
 import { FragmentLockService } from '../fragment-lock.service';
 import { nextFragmentSequence } from '../image-fragment-authoring';
+import { alertText } from '../../utilities/rpc-reason';
 
 
 interface ResizeEdge {
@@ -1044,7 +1045,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
             console.warn('ImageViewerComponent.onAddButtonClick failed', err);
 
             if (!this.handleAuthError(err)) {
-              this.alertService.error('Could not add fragment');
+              this.alertService.error(alertText(err, 'Could not add the fragment'));
             }
           }
         });
@@ -1194,7 +1195,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         }
 
         if (!this.handleAuthError(err)) {
-          this.alertService.error(err);
+          this.alertService.error(alertText(err, 'Could not update the marquee'));
         }
       }
     });
@@ -1301,7 +1302,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
           this.fragmentLockService.unlockFragmentAfterFailedEdit(fragment.id);
 
           if (!this.handleAuthError(err)) {
-            this.alertService.error('Could not delete fragment');
+            this.alertService.error(alertText(err, 'Could not delete the fragment'));
           }
         }
       });
@@ -1359,7 +1360,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
           this.fragmentLockService.unlockFragmentAfterFailedEdit(fragmentId);
 
           if (!this.handleAuthError(err)) {
-            this.alertService.error('Could not delete marquee');
+            this.alertService.error(alertText(err, 'Could not delete the marquee'));
           }
         }
       });
