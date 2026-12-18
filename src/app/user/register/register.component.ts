@@ -8,11 +8,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { PlainfooterComponent } from "../../headers/plainfooter/plainfooter.component";
 import { PlainheaderComponent } from "../../headers/plainheader/plainheader.component";
-import { AlertsComponent } from "../../alerts/alerts.component";
 import { Router } from '@angular/router';
 import { AlertService } from '../../alerts/alert.service';
 import { PasswordStrength } from '../../utilities/passwordStrength';
-import { Register, RegisterReply, RegisterRequest } from '../../model/register';
+import { Register, RegisterRequest } from '../../model/register';
 import { RpcService } from '../../mqtt/rpc.service';
 import { forkJoin, Observable, switchMap } from 'rxjs';
 import { ConfigService } from '../../config/config.service';
@@ -34,8 +33,7 @@ import { describeRegistrationError, escapeHtml } from './registration-reason';
     MatIconModule,
     MatButtonModule,
     PlainfooterComponent,
-    PlainheaderComponent,
-    AlertsComponent
+    PlainheaderComponent
 ],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
@@ -117,9 +115,9 @@ export class RegisterComponent implements OnDestroy {
     let value: Register = Register.fromFormGroup(this.form)
 
     this.rpcService.register$(value).subscribe({
-      next: (reply) => {
-        console.log(`RegisterComponent.registered: '${value.username}' registered with id: '${reply.id}'`)
-        this.alertService.info(`username: '${value.username}' registered with id: '${reply.id}'`);
+      next: (id) => {
+        console.log(`RegisterComponent.registered: '${value.username}' registered with id: '${id}'`)
+        this.alertService.info(escapeHtml(`username: '${value.username}' registered with id: '${id}'`));
         this.router.navigateByUrl('signin');
       },
       error: (err) => {

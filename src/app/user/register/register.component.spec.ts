@@ -1,5 +1,5 @@
 import { Buffer } from 'buffer';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { RpcError } from '../../mqtt/rpc.service';
 import { RegisterComponent } from './register.component';
@@ -67,6 +67,24 @@ describe('RegisterComponent', () => {
 
     component.phone.setValue('01256 456780');
     expect(component.phone.hasError('server')).toBeFalse();
+  });
+
+  // 0084-DEF: the Responder replies with the new id as a bare number.
+  it('reports the new id and goes to sign-in after registering', () => {
+    const info = jasmine.createSpy('info');
+    const router = { navigateByUrl: jasmine.createSpy('navigateByUrl') };
+    const component = new RegisterComponent(
+      {} as any, {} as any, {} as any,
+      { register$: () => of(42) } as any,
+      router as any,
+      { clear: jasmine.createSpy('clear'), info } as any
+    );
+    fillValidForm(component);
+
+    component.onSubmit();
+
+    expect(info).toHaveBeenCalledWith("username: &#39;someone&#39; registered with id: &#39;42&#39;");
+    expect(router.navigateByUrl).toHaveBeenCalledWith('signin');
   });
 
   it('shows a reason without a field in the alert only', () => {

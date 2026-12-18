@@ -1,6 +1,5 @@
 import { FormGroup } from "@angular/forms";
 import { User } from "./user";
-import { Reply } from "./reply";
 
 
 export class Register {
@@ -64,8 +63,4 @@ export class RegisterRequest extends Register {
     }
 }
 
-
-export interface RegisterReply extends Reply {
-    id: number
-};
 

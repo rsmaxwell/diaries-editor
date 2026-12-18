@@ -14,7 +14,7 @@ import { Constants } from "../utilities/constants";
 import { AddMarqueeRequest, DeleteMarqueeRequest, Marquee, UpdateMarqueeRequest } from "../model/marquee";
 import { ConfigService } from "../config/config.service";
 import { Signin, SigninReply, SigninRequest } from "../model/signin";
-import { Register, RegisterReply, RegisterRequest } from "../model/register";
+import { Register, RegisterRequest } from "../model/register";
 import { Diary, UpdateDiaryRequest } from "../model/diary";
 import { RefreshTokenReply, RefreshTokenRequest } from "../model/refresh.token";
 import { AddFragmentRequest, AddImageFragmentRequest, DeleteFragmentRequest, Fragment, ImageFragment, LockFragmentRequest, NormaliseFragmentsRequest, UnlockFragmentRequest, UpdateFragmentRequest, UpdateImageFragmentRequest, UpdateImageLinkRequest } from "../model/fragment";
@@ -392,7 +392,8 @@ export class RpcService {
         );
     }
 
-    register$(register: Register): Observable<RegisterReply> {
+    /** 0084-DEF: the Responder replies with the new person's id as a bare number. */
+    register$(register: Register): Observable<number> {
         return forkJoin({
             cfg: this.configService.getConfig(),
             client: this.mqtt.getConnection()
@@ -401,8 +402,8 @@ export class RpcService {
             switchMap(({ cfg, client }) => {
                 const replyTopic = Constants.replyTopic(this.mqtt.getClientId());
                 const payload = { function: 'register', args: new RegisterRequest(register) };
-                const deserialize = ReplyHandler.getBufferAsObject as (buffer: Buffer) => RegisterReply;
-                return this.rpcRequest<RegisterReply>(client, Constants.reqTopic, replyTopic, payload, null, deserialize);
+                const deserialize = ReplyHandler.getBufferAsNumber;
+                return this.rpcRequest<number>(client, Constants.reqTopic, replyTopic, payload, null, deserialize);
             })
         );
     }
