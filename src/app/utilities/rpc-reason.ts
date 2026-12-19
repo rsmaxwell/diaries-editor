@@ -86,6 +86,8 @@ export const REASON_MESSAGES: Record<string, ReasonText> = {
   argumentTooLarge: { text: "'{0}' must be at most {1} bytes, not {2}." },
   argumentInvalid: { text: "'{0}' is not valid." },
   tokenExpired: { text: 'Your sign-in has expired. Please sign in again.' },
+  // 0091-DEF (N1): mqtt-rpc 0.0.14, code 413
+  requestTooLarge: { text: 'The request is too large to send ({1} bytes; at most {0} bytes).' },
   unexpectedError: { text: 'The server could not complete the request (ref {0}).' },
 
   // B1 Sign-in and account

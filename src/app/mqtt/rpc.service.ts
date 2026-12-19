@@ -41,6 +41,12 @@ export class StaleAuthenticationError extends Error {
  * inserts (see utilities/rpc-reason.ts). For failures on this side `status` is undefined and
  * `reason` is 'Timeout' or a short description.
  */
+/** 0091-DEF (N3): the largest file the Responder accepts for upload (its `fileSizeInvalid` limit, 20 MiB). */
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+/** 0091-DEF (N4): uploads of up to ~27 MB of base64 can take longer than the usual 5 s. */
+export const UPLOAD_TIMEOUT_MS = 60_000;
+
 export class RpcError extends Error {
     public readonly inserts: readonly Insert[];
 
@@ -923,6 +929,12 @@ export class RpcService {
     }
 
     uploadFile$(file: File, subdir?: string): Observable<UploadFileResponse> {
+        // 0091-DEF (N3): refuse a file that is too large before reading or sending it, with the
+        // Responder's own reason, so the user is told at once (and the broker never sees it).
+        if (file.size > MAX_UPLOAD_BYTES) {
+            return throwError(() => new RpcError(HttpStatusCode.BadRequest, 'fileSizeInvalid', undefined,
+                [MAX_UPLOAD_BYTES / (1024 * 1024)]));
+        }
         return forkJoin({
             cfg: this.configService.getConfig(),
             client: this.mqtt.getConnection()
@@ -954,7 +966,8 @@ export class RpcService {
                     client,
                     replyTopic,
                     payload,
-                    deserialize
+                    deserialize,
+                    UPLOAD_TIMEOUT_MS
                 );
             })
         );

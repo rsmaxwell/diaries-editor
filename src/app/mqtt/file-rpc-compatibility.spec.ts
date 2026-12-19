@@ -1,7 +1,8 @@
 import { firstValueFrom, of } from 'rxjs';
 import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Buffer } from 'buffer';
-import { RpcError, RpcService } from './rpc.service';
+import { MAX_UPLOAD_BYTES, RpcError, RpcService, UPLOAD_TIMEOUT_MS } from './rpc.service';
+import { alertText } from '../utilities/rpc-reason';
 import { ReplyHandler } from '../utilities/replyHandler';
 import { fileRpcBaseline } from '../testing/file-rpc-baseline.fixture';
 import { deleteImageRpcContract } from '../testing/delete-image-rpc.fixture';
@@ -112,6 +113,46 @@ describe('File RPC captured compatibility', () => {
         bytes: Buffer.from('synthetic').toString('base64')
       }
     });
+  });
+
+  // 0091-DEF (N3, N4)
+  it('refuses a file over the upload limit before reading or sending it', async () => {
+    const arrayBuffer = jasmine.createSpy('arrayBuffer');
+    const big = { name: 'big.png', type: 'image/png', size: MAX_UPLOAD_BYTES + 1, arrayBuffer } as unknown as File;
+    outgoing = undefined;
+
+    let error: any;
+    try {
+      await firstValueFrom(service.uploadFile$(big, 'Diary/images'));
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error instanceof RpcError).toBeTrue();
+    expect(error.status).toBe(400);
+    expect(error.reason).toBe('fileSizeInvalid');
+    expect(error.inserts).toEqual([20]);
+    expect(alertText(error, 'Could not upload the image')).toContain('The file must be smaller than 20 MB.');
+    expect(arrayBuffer).not.toHaveBeenCalled();
+    expect(outgoing).toBeUndefined();
+  });
+
+  it('sends a file exactly at the upload limit', () => {
+    expect(MAX_UPLOAD_BYTES).toBe(20 * 1024 * 1024);
+    const atLimit = { name: 'max.png', type: 'image/png', size: MAX_UPLOAD_BYTES,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as File;
+    const send = spyOn(service as any, 'authorisedRpcRequest').and.returnValue(of({}));
+    return firstValueFrom(service.uploadFile$(atLimit)).then(() => {
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('gives an upload 60 seconds to reply', async () => {
+    expect(UPLOAD_TIMEOUT_MS).toBe(60_000);
+    reply = baseline('upload-image-root');
+    const request = spyOn(service as any, 'rpcRequest').and.callThrough();
+    await firstValueFrom(service.uploadFile$(new File(['synthetic'], 'plain.png', { type: 'image/png' })));
+    expect(request.calls.mostRecent().args[6]).toBe(60_000);
   });
 
   it('preserves the nested listing URL and request path', async () => {

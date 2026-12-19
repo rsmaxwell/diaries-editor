@@ -4,10 +4,10 @@ import {
   insertText, REASON_MESSAGES, TIMEOUT_MESSAGE, UNREADABLE_REPLY_MESSAGE
 } from './rpc-reason';
 
-/** 0090-CHG + 0086-FEAT: the catalogue codes (library 14, Diaries 71; 'success' shows nothing). */
+/** 0090-CHG + 0086-FEAT + 0091-DEF: the catalogue codes (library 15, Diaries 71; 'success' shows nothing). */
 const CATALOGUE_CODES = [
   'requestUndecodable', 'requestMissing', 'functionMissing', 'functionUnknown', 'argumentMissing', 'argumentNull',
-  'argumentWrongType', 'argumentOutOfRange', 'argumentWrongSize', 'argumentTooLarge', 'argumentInvalid', 'tokenExpired',
+  'argumentWrongType', 'argumentOutOfRange', 'argumentWrongSize', 'argumentTooLarge', 'argumentInvalid', 'tokenExpired', 'requestTooLarge',
   'unexpectedError',
   'badCredentials', 'accountPending', 'accountDisabled', 'accountNotActive', 'accountNotSetUp', 'accountNoRole',
   'signInRequired', 'sessionInvalid', 'permissionDenied',
@@ -28,7 +28,7 @@ const CATALOGUE_CODES = [
 
 describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
   it('has English text for every catalogue code and nothing else', () => {
-    expect(CATALOGUE_CODES.length).toBe(84);
+    expect(CATALOGUE_CODES.length).toBe(85);
     expect(Object.keys(REASON_MESSAGES).sort()).toEqual([...CATALOGUE_CODES].sort());
   });
 
@@ -52,6 +52,8 @@ describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
     expect(describeReason({ code: 'fieldWeakPassword', inserts: ['newPassword'] }))
       .toBe('New password must include upper- and lower-case letters, a digit and a special character');
     expect(describeReason({ code: 'userNotFound', inserts: [9] })).toBe('User 9 no longer exists. Refresh and try again.');
+    expect(describeReason({ code: 'requestTooLarge', inserts: [31457280, 33000000] }))
+      .toBe('The request is too large to send (33000000 bytes; at most 31457280 bytes).');
   });
 
   it('shows numbers as plain digits and booleans as true or false', () => {
