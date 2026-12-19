@@ -14,7 +14,8 @@ describe('0060 protected routes after sign-out', () => {
     let token: string | null = 'old-session';
     TestBed.configureTestingModule({ providers: [
       // Keep the actual route definitions and guards, replace only the views.
-      provideRouter(routes.map(route => ({ ...route, component: RouteFixture }))),
+      // 0083-DEF: the wildcard is a redirect (no component), so keep it as it is.
+      provideRouter(routes.map(route => route.component ? { ...route, component: RouteFixture } : route)),
       { provide: AccessTokenService, useValue: { getCurrentToken: () => token } },
       { provide: EditorSignOutService, useValue: new EditorSignOutService() }
     ] });
@@ -30,5 +31,18 @@ describe('0060 protected routes after sign-out', () => {
     token = 'new-session';
     await harness.navigateByUrl('/diary/1/2/3');
     expect(router.url).toBe('/diary/1/2/3');
+  });
+
+  // 0083-DEF: an unknown address (such as a base-prefixed return address) goes to the start page.
+  it('sends an unknown address to the start page', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter(routes.map(route => route.component ? { ...route, component: RouteFixture } : route)),
+      { provide: AccessTokenService, useValue: { getCurrentToken: () => 'session' } },
+      { provide: EditorSignOutService, useValue: new EditorSignOutService() }
+    ] });
+    const harness = await RouterTestingHarness.create('/diaries-editor/diaries');
+    expect(TestBed.inject(Router).url).toBe('/');
+    await harness.navigateByUrl('/no/such/page');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 });

@@ -24,4 +24,6 @@ export const routes: Routes = [
     { path: 'diary/:diaryId', component: DiaryComponent, canActivate: [AuthGuard], canDeactivate: [preventNavigationDuringSignOut] },
     { path: 'diary/:diaryId/:pageId', component: FragmentComponent, canActivate: [AuthGuard], canDeactivate: [preventNavigationDuringSignOut] },
     { path: 'diary/:diaryId/:pageId/:fragmentId', component: FragmentComponent, canActivate: [AuthGuard], canDeactivate: [preventNavigationDuringSignOut] },
+    // 0083-DEF: an unknown address goes to the start page rather than leaving a blank page.
+    { path: '**', redirectTo: '' },
 ];

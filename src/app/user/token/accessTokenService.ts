@@ -2,6 +2,7 @@ import { Injectable } from "@angular/core";
 import { BehaviorSubject } from "rxjs";
 import { TokenService } from "./tokenService";
 import { RefreshTokenService } from "./refreshTokenService";
+import { appRelativeUrl, basePath } from '../../utilities/return-url';
 
 type TabSessionMessage = {
   kind: 'hello' | 'present';
@@ -145,7 +146,8 @@ export class AccessTokenService extends TokenService {
       // A new sign-in creates a new session id inside the signed JWT. Changing
       // only the local session id would NOT be sufficient for responder locks.
       const destination = new URL('signin', document.baseURI);
-      destination.searchParams.set('returnUrl', window.location.pathname + window.location.search);
+      // 0083-DEF: relative to the app base, as router.url is (not /diaries-editor/...).
+      destination.searchParams.set('returnUrl', appRelativeUrl(window.location.pathname, window.location.search, basePath()));
       window.location.replace(destination.toString());
     }
   }

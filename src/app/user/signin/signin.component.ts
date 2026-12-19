@@ -21,6 +21,7 @@ import { MqttService } from '../../mqtt/mqtt.service';
 import { ReplyHandler } from '../../utilities/replyHandler';
 import { Constants } from '../../utilities/constants';
 import { alertText } from '../../utilities/rpc-reason';
+import { navigateAfterSignin } from '../../utilities/return-url';
 
 @Component({
   selector: 'app-signin.page',
@@ -102,8 +103,8 @@ export class SigninComponent implements OnDestroy {
         this.refreshTokenService.setToken(reply.refreshToken);
         this.tokenRequestor.start(reply.refreshPeriod);
         this.alertService.info(`${value.username} signed in`);
-        const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/';
-        this.router.navigateByUrl(returnUrl)
+        // 0083-DEF: only a cleaned, app-relative address; fall back to the start page.
+        navigateAfterSignin(this.router, this.route.snapshot.queryParams['returnUrl']);
       },
       error: (err) => {
         if (generation !== this.accessTokenService.authenticationGeneration) return;
