@@ -1,8 +1,8 @@
 import { decodeReason, describeReason, describeRpcError, escapeHtml, FIELD_LABELS } from '../../utilities/rpc-reason';
 
 /**
- * 0084-DEF, 0088-FEAT: why the Responder refused a registration. The reply's status carries a
- * reason code and values, for example {"code":400,"reason":"fieldTooShort","values":["knownas","3"]};
+ * 0084-DEF, 0088-FEAT, 0090-CHG: why the Responder refused a registration. The reply's status carries a
+ * reason code and inserts, for example {"code":400,"reason":"fieldTooShort","inserts":["knownas",3]};
  * the shared helper (utilities/rpc-reason.ts) words it. This file adds the form field at fault (F2).
  */
 
@@ -14,7 +14,7 @@ export const REGISTRATION_FIELDS = [
 
 export type RegistrationField = typeof REGISTRATION_FIELDS[number];
 
-/** Codes whose first value is the field at fault. */
+/** Codes whose first insert is the field at fault. */
 const FIELD_CODES = new Set([
   'fieldMissing', 'fieldInvalid', 'fieldTooShort', 'fieldTooLong', 'fieldBadFormat', 'fieldBadEmail', 'fieldBadPhone'
 ]);
@@ -34,7 +34,7 @@ export interface RegistrationProblem {
 export function describeRegistrationError(err: unknown): RegistrationProblem {
   const reason = decodeReason(err);
   if (reason && FIELD_CODES.has(reason.code)) {
-    const first = reason.values[0];
+    const first = reason.inserts[0];
     const message = describeReason(reason);
     return isRegistrationField(first) ? { message, field: first } : { message };
   }

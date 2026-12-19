@@ -222,7 +222,7 @@ describe('File RPC captured compatibility', () => {
     tick(24_999);
     expect(error).not.toHaveBeenCalled();
     tick(1);
-    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ statusMessage: 'Timeout' }));
+    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ reason: 'Timeout' }));
     expect(publish).toHaveBeenCalledTimes(1);
     expect((service as any).responseHandlers.size).toBe(0);
   }));
@@ -235,7 +235,7 @@ describe('File RPC captured compatibility', () => {
     tick(4999);
     expect(error).not.toHaveBeenCalled();
     tick(1);
-    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ statusMessage: 'Timeout' }));
+    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ reason: 'Timeout' }));
     expect(publish).toHaveBeenCalledTimes(1);
     expect((service as any).responseHandlers.size).toBe(0);
   }));
@@ -288,7 +288,7 @@ describe('File RPC captured compatibility', () => {
   }
 
   it('delivers a catalogue DeleteFile conflict as RpcError and clears the request', async () => {
-    reply = { status: { code: 409, message: 'Catalogued file cannot be deleted' }, payload: { name: 'protected.png' } };
+    reply = { status: { code: 409, reason: 'pathProtected', inserts: ['protected.png'] }, payload: null };
     const deserialize = jasmine.createSpy('deserialize');
     try {
       await firstValueFrom((service as any).rpcRequest(

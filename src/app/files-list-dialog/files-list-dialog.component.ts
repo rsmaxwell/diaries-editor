@@ -122,19 +122,6 @@ export class FilesListDialogComponent implements OnInit {
     if (err?.reason === 'imageFileMissing') {
       return 'This Image cannot be deleted because its catalogued file is missing. Refresh and reconcile the Image catalogue before retrying.';
     }
-    try {
-      const payloadText = err?.payload?.toString?.();
-      const payload = payloadText ? JSON.parse(payloadText) : null;
-      if (typeof payload === 'string' && /referenced/i.test(payload)) {
-        return 'This Image is still referenced by one or more Fragments. Clear or delete every Fragment reference before deleting the Image.';
-      }
-      if (typeof payload === 'string' && /missing/i.test(payload)) {
-        return 'This Image cannot be deleted because its catalogued file is missing. Refresh and reconcile the Image catalogue before retrying.';
-      }
-    } catch {
-      // The responder status remains authoritative even if its optional payload cannot be decoded.
-    }
-
     return 'This Image cannot be deleted because it is still referenced by a Fragment or its catalogued file is missing.';
   }
 

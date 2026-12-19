@@ -1,26 +1,29 @@
 import { RpcError } from '../mqtt/rpc.service';
+import { Insert } from '../mqtt/status';
 
 /**
- * 0088-FEAT: turns an RPC failure into a message for the user.
+ * 0088-FEAT, 0090-CHG: turns an RPC failure into a message for the user.
  *
- * Every Responder reply carries a status {code, reason, values}: a camelCase reason code from one
- * flat list and zero or more string values. This file holds the English text for every code — the
- * library codes from the mqtt-rpc README and the Diaries codes from the approved catalogue
- * (change record 0088-FEAT, CODE-CATALOGUE.md), written by hand (owner decision 2026-12-18 23:31).
+ * Every Responder reply carries a status {code, reason, inserts}: a camelCase reason code from one
+ * flat list and zero or more typed inserts (string, number or boolean). This file holds the English
+ * text for every code — the library codes from the mqtt-rpc README and the Diaries codes from the
+ * approved catalogue (change record 0090-CHG, CODE-CATALOGUE.md), written by hand (owner decision
+ * 2026-12-18 23:31).
  *
- * Message standard (0084-DEF F1): ICU-style zero-based positional placeholders {0}, {1}, ...;
- * a value at a position marked as a key is turned into words (field labels, kinds of value);
- * a placeholder without a value shows "?" (with a console warning); extra values are ignored;
+ * Message standard (0084-DEF F1, 0090-CHG): zero-based positional placeholders {0}, {1}, ...;
+ * a string insert at a position marked as a key is turned into words (field labels, kinds of
+ * value); numbers are shown as plain digits (no thousands separators) and booleans as true/false;
+ * a placeholder without an insert shows "?" (with a console warning); extra inserts are ignored;
  * the result is plain text — escape it before any HTML use (alertText / escapeHtml).
  */
 
-/** Dictionaries for values that are keys rather than data. */
+/** Dictionaries for inserts that are keys rather than data. */
 export type KeyDictionary = 'kind' | 'field' | 'fragmentField';
 
 export interface ReasonText {
   /** English text with {0}, {1}, ... placeholders. */
   text: string;
-  /** Positions whose value is a key, and the dictionary that words it. */
+  /** Positions whose insert is a key, and the dictionary that words it. */
   keys?: Record<number, KeyDictionary>;
 }
 
@@ -121,7 +124,7 @@ export const REASON_MESSAGES: Record<string, ReasonText> = {
   textTooLong: { text: 'The text must be at most {0} characters.' },
   sequenceInvalid: { text: "The fragment's position is not valid. Refresh and try again." },
   yearInvalid: { text: '{0} is not a valid year.' },
-  dateInvalid: { text: '{0}-{1}-{2} is not a valid date.' },
+  dateInvalid: { text: '{0} is not a valid date.' },
   annualNoPage: { text: 'A preamble or epilogue fragment belongs to a year, not to a page, date or diary.' },
   datedNeedsPage: { text: 'A dated fragment must belong to a page.' },
   annualFragmentType: { text: 'A preamble or epilogue fragment must be text or an image.' },
@@ -129,6 +132,7 @@ export const REASON_MESSAGES: Record<string, ReasonText> = {
 
   // B5 Images on fragments, and image links
   imageNotFound: { text: 'Image {0} could not be found. Refresh and try again.' },
+  imageNameNotFound: { text: "Image '{0}' could not be found. Refresh and try again." },
   imageRequired: { text: 'An image fragment needs an image.' },
   imageNotAllowed: { text: 'Only image fragments can have an image or an image link.' },
   imageLinkInvalid: { text: 'The image link is not a valid web address.' },
@@ -174,39 +178,50 @@ export const TIMEOUT_MESSAGE = 'The server did not reply in time. Please try aga
 export const UNREADABLE_REPLY_MESSAGE = "The server's reply could not be read.";
 export const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
 
-/** A reason code with its values. */
+/** A reason code with its inserts. */
 export interface Reason {
   code: string;
-  values: string[];
+  inserts: Insert[];
 }
 
-/** Inserts values into a template ({0}, {1}, ...), wording the values at key positions. */
-export function formatReason(entry: ReasonText, values: readonly string[], code = ''): string {
+/** One insert as text: numbers as plain digits, booleans as true/false. */
+export function insertText(insert: Insert): string {
+  return typeof insert === 'number' ? plainNumber(insert) : String(insert);
+}
+
+function plainNumber(value: number): string {
+  return Number.isInteger(value) ? value.toFixed(0) : String(value);
+}
+
+/** Puts inserts into a template ({0}, {1}, ...), wording string inserts at key positions. */
+export function formatReason(entry: ReasonText, inserts: readonly Insert[], code = ''): string {
   return entry.text.replace(/\{(\d+)\}/g, (_placeholder, index: string) => {
     const position = Number(index);
-    const value = values[position];
-    if (value === undefined || value === null) {
-      console.warn(`Reason '${code}': no value for {${index}}`);
+    const insert = inserts[position];
+    if (insert === undefined || insert === null) {
+      console.warn(`Reason '${code}': no insert for {${index}}`);
       return '?';
     }
     const dictionary = entry.keys?.[position];
-    return dictionary ? (DICTIONARIES[dictionary][value] ?? value) : value;
+    if (dictionary && typeof insert === 'string') {
+      return DICTIONARIES[dictionary][insert] ?? insert;
+    }
+    return insertText(insert);
   });
 }
 
-/** The reason carried by an RpcError, or null when there is none (K2: missing values are empty). */
+/** The reason carried by an RpcError, or null when there is none (K2: missing inserts are empty). */
 export function decodeReason(err: unknown): Reason | null {
   if (!(err instanceof RpcError) || typeof err.reason !== 'string' || err.reason === '') {
     return null;
   }
-  const values = Array.isArray(err.values) ? err.values.map(v => (v === null || v === undefined ? '' : String(v))) : [];
-  return { code: err.reason, values };
+  return { code: err.reason, inserts: [...err.inserts] };
 }
 
-/** The message for a reason code and values; an unknown code is named so it can be reported. */
+/** The message for a reason code and inserts; an unknown code is named so it can be reported. */
 export function describeReason(reason: Reason): string {
   const entry = REASON_MESSAGES[reason.code];
-  return entry ? formatReason(entry, reason.values, reason.code) : `The request was refused (code: ${reason.code}).`;
+  return entry ? formatReason(entry, reason.inserts, reason.code) : `The request was refused (code: ${reason.code}).`;
 }
 
 /**
@@ -231,8 +246,7 @@ function messageFor(err: unknown): string {
       return UNREADABLE_REPLY_MESSAGE;
     }
     const reason = decodeReason(err);
-    if (reason && REASON_MESSAGES[reason.code]) return describeReason(reason);
-    if (reason && reason.code !== 'success' && !STATUS_TEXTS.has(reason.code)) return describeReason(reason);
+    if (reason && reason.code !== 'success') return describeReason(reason);
     return STATUS_MESSAGES[err.status] ?? `The request failed (status ${err.status}).`;
   }
   const status = (err as { status?: unknown } | null | undefined)?.status;
@@ -242,9 +256,6 @@ function messageFor(err: unknown): string {
   console.error('describeRpcError: unexpected error', err);
   return GENERIC_MESSAGE;
 }
-
-/** Standard status texts of mqtt-rpc 0.0.11 and earlier: not reason codes. */
-const STATUS_TEXTS = new Set(['ok', 'bad request', 'unauthorized', 'forbidden', 'not found', 'conflict', 'internal error']);
 
 /** For messages shown through HTML (the alert component binds [innerHTML]). */
 export function escapeHtml(text: string): string {

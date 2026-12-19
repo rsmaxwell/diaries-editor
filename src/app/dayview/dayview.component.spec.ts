@@ -418,7 +418,7 @@ describe('DayviewComponent', () => {
 
   it('restores the original order and unlocks after an update failure', async () => {
     const fragments = [fragment(1, 1), fragment(2, 2), fragment(3, 3)];
-    const error = new RpcError(409, 'fragmentChanged', undefined, ['3']);
+    const error = new RpcError(409, 'fragmentChanged', undefined, [3]);
     component.dataSource.data = fragments;
     fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
     fragmentLockService.unlockFragmentAfterFailedEdit.and.resolveTo();

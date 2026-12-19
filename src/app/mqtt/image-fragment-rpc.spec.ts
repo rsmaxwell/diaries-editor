@@ -10,7 +10,7 @@ describe('ImageFragment RPC contract', () => {
   let client: any;
   let received: (topic: string, payload: Buffer, packet: unknown) => void;
   let published: Array<{ topic: string; payload: any; options: any }>;
-  let replyStatus: { code: number; message: string };
+  let replyStatus: { code: number; reason: string };
   let replyPayload: unknown;
   let accessToken: string;
   let router: any;
@@ -35,7 +35,7 @@ describe('ImageFragment RPC contract', () => {
     published = [];
     unlockStatuses = [];
     generation = 1;
-    replyStatus = { code: 200, message: 'OK' };
+    replyStatus = { code: 200, reason: 'success' };
     replyPayload = imageReply();
     accessToken = 'access-1';
     router = { url: '/diary', navigate: jasmine.createSpy('navigate') };
@@ -53,10 +53,10 @@ describe('ImageFragment RPC contract', () => {
         let body = replyPayload;
         if (parsed.function === 'unlockFragment' && unlockStatuses.length) {
           const code = unlockStatuses.shift()!;
-          status = { code, message: `synthetic ${code}` };
+          status = { code, reason: `synthetic${code}` };
         }
         if (parsed.function === 'refreshToken') {
-          status = { code: 200, message: 'OK' };
+          status = { code: 200, reason: 'success' };
           body = { accessToken: 'access-2' };
         }
 
@@ -147,7 +147,7 @@ describe('ImageFragment RPC contract', () => {
 
   for (const code of [400, 403, 500]) {
     it(`propagates responder status ${code} as RpcError`, async () => {
-      replyStatus = { code, message: `synthetic ${code}` };
+      replyStatus = { code, reason: `synthetic${code}` };
       replyPayload = { error: `synthetic ${code}` };
 
       try {
@@ -158,14 +158,14 @@ describe('ImageFragment RPC contract', () => {
       } catch (error) {
         expect(error instanceof RpcError).toBeTrue();
         expect((error as RpcError).status).toBe(code);
-        expect((error as RpcError).statusMessage).toBe(`synthetic ${code}`);
+        expect((error as RpcError).reason).toBe(`synthetic${code}`);
       }
       expect(published.length).toBe(1);
     });
   }
 
   it('uses the existing 401 refresh/retry path and still surfaces a rejected retry as RpcError', async () => {
-    replyStatus = { code: 401, message: 'synthetic 401' };
+    replyStatus = { code: 401, reason: 'synthetic401' };
     replyPayload = { error: 'synthetic 401' };
 
     try {

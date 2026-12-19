@@ -6,7 +6,7 @@ import { Router } from '@angular/router';
 import { BehaviorSubject, of, scheduled, asapScheduler, Subject } from 'rxjs';
 import { FilesListDialogComponent } from './files-list-dialog.component';
 import { ConfigService } from '../config/config.service';
-import { RpcService } from '../mqtt/rpc.service';
+import { RpcError, RpcService } from '../mqtt/rpc.service';
 
 describe('Files dialog image context menu', () => {
   let fixture: ComponentFixture<FilesListDialogComponent>;
@@ -172,10 +172,7 @@ describe('Files dialog image context menu', () => {
     rpc.deleteImage$.and.returnValue(operation);
     chooseDelete();
     answer('Delete image');
-    operation.error({
-      status: 409,
-      payload: { toString: () => JSON.stringify('Image is referenced by a Fragment. Remove its references before deleting it.') }
-    });
+    operation.error(new RpcError(409, 'imageReferenced', undefined, ['diary/images/image.png']));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('still referenced by one or more Fragments');
@@ -188,10 +185,7 @@ describe('Files dialog image context menu', () => {
     rpc.deleteImage$.and.returnValue(operation);
     chooseDelete();
     answer('Delete image');
-    operation.error({
-      status: 409,
-      payload: { toString: () => JSON.stringify('Image file is missing.') }
-    });
+    operation.error(new RpcError(409, 'imageFileMissing', undefined, ['diary/images/image.png']));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('catalogued file is missing');

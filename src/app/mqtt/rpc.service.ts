@@ -6,7 +6,7 @@ import { HttpStatusCode } from "@angular/common/http";
 import { v4 as uuidv4 } from 'uuid';
 import { Injectable, isDevMode } from "@angular/core";
 
-import { Status } from "./status";
+import { Insert, Status } from "./status";
 import { Page, UpdatePageRequest } from "../model/page";
 import { Rectangle } from "../utilities/rectangle";
 import { ReplyHandler } from "../utilities/replyHandler";
@@ -36,29 +36,31 @@ export class StaleAuthenticationError extends Error {
 }
 
 /**
- * A failed RPC. 0088-FEAT: `reason` is the reply's reason code and `values` its values (see
- * utilities/rpc-reason.ts); for failures on this side `status` is undefined and `reason` is
- * 'Timeout' or a short description.
+ * A failed RPC. 0088-FEAT: `reason` is the reply's reason code; 0090-CHG: `inserts` are its typed
+ * inserts (see utilities/rpc-reason.ts). For failures on this side `status` is undefined and
+ * `reason` is 'Timeout' or a short description.
  */
 export class RpcError extends Error {
-    public readonly values: readonly string[];
+    public readonly inserts: readonly Insert[];
 
     constructor(
         public readonly status: number | undefined,
         public readonly reason: string | undefined,
         public readonly payload?: Buffer,
-        values?: readonly (string | null | undefined)[] | null
+        inserts?: readonly unknown[] | null
     ) {
-        const list = Array.isArray(values) ? values.map(v => (v === null || v === undefined ? '' : String(v))) : [];
+        const list = Array.isArray(inserts) ? inserts.map(toInsert) : [];
         super(`Status ${status}: ${reason}${list.length ? ' [' + list.join(', ') + ']' : ''}`);
         this.name = 'RpcError';
-        this.values = list;
+        this.inserts = list;
     }
+}
 
-    /** The reason, under its mqtt-rpc 0.0.11 name. */
-    get statusMessage(): string | undefined {
-        return this.reason;
-    }
+/** Tolerant reading of one insert: null or missing is '', any other non-scalar is its text. */
+function toInsert(value: unknown): Insert {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+    if (value === null || value === undefined) return '';
+    return String(value);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -184,7 +186,7 @@ export class RpcService {
 
         if (!status || status.code !== HttpStatusCode.Ok) {
             handler.observer.error(
-                new RpcError(status?.code, status?.reason ?? status?.message, payload, status?.values)
+                new RpcError(status?.code, status?.reason, payload, status?.inserts)
             );
             return;
         }
