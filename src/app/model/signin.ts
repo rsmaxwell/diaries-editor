@@ -46,4 +46,6 @@ export interface SigninReply extends Reply {
     username: string;
     knownAs: string;
     sessionId: string;
+    status?: string;
+    role?: string;
 }

@@ -19,11 +19,14 @@ export class AccessTokenService extends TokenService {
   private readonly usernameKey = "accessToken.username";
   private readonly knownAsKey = "accessToken.knownAs";
   private readonly sessionIdKey = "accessToken.sessionId";
+  // 0086-FEAT: the role from the sign-in reply, to show or hide menu items (the Responder still checks).
+  private readonly roleKey = "accessToken.role";
 
   private userIdSubject = new BehaviorSubject<number | null>(null);
   private usernameSubject = new BehaviorSubject<string | null>(null);
   private knownAsSubject = new BehaviorSubject<string | null>(null);
   private sessionIdSubject = new BehaviorSubject<string | null>(null);
+  private roleSubject = new BehaviorSubject<string | null>(sessionStorage.getItem("accessToken.role") || null);
 
   // sessionStorage is normally tab-scoped, but a browser's "Duplicate tab"
   // copies its contents, including BOTH the JWT and the lock session id.
@@ -165,6 +168,10 @@ export class AccessTokenService extends TokenService {
     return this.sessionIdSubject.asObservable();
   }
 
+  get role$() {
+    return this.roleSubject.asObservable();
+  }
+
   // ----- Synchronous getters -----
 
   get userId(): number | null {
@@ -183,10 +190,18 @@ export class AccessTokenService extends TokenService {
     return this.sessionIdSubject.value;
   }
 
+  get role(): string | null {
+    return this.roleSubject.value;
+  }
+
+  get isAdmin(): boolean {
+    return this.roleSubject.value === 'ADMIN';
+  }
+
   /**
    * Call this after successful sign-in (or token refresh if it returns identity).
    */
-  setUserInfo(userId: number, username: string, knownAs: string, sessionId: string): void {
+  setUserInfo(userId: number, username: string, knownAs: string, sessionId: string, role?: string | null): void {
 
     console.log('AccessTokenService.setUserInfo', {
       userId,
@@ -199,11 +214,13 @@ export class AccessTokenService extends TokenService {
     this.usernameSubject.next(username);
     this.knownAsSubject.next(knownAs);
     this.sessionIdSubject.next(sessionId);
+    this.roleSubject.next(role ?? null);
 
     sessionStorage.setItem(this.userIdKey, String(userId));
     sessionStorage.setItem(this.usernameKey, username ?? "");
     sessionStorage.setItem(this.knownAsKey, knownAs ?? "");
     sessionStorage.setItem(this.sessionIdKey, sessionId ?? "");
+    sessionStorage.setItem(this.roleKey, role ?? "");
     this.announceSession();
   }
 
@@ -212,11 +229,13 @@ export class AccessTokenService extends TokenService {
     this.usernameSubject.next(null);
     this.knownAsSubject.next(null);
     this.sessionIdSubject.next(null);
+    this.roleSubject.next(null);
 
     sessionStorage.removeItem(this.userIdKey);
     sessionStorage.removeItem(this.usernameKey);
     sessionStorage.removeItem(this.knownAsKey);
     sessionStorage.removeItem(this.sessionIdKey);
+    sessionStorage.removeItem(this.roleKey);
   }
 
   override clearToken(): void {

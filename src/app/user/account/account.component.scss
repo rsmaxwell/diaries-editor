@@ -1,0 +1,9 @@
+@use '../../../styles/auth' as auth;
+
+.page { @include auth.page; }
+.auth-main { @include auth.main; }
+.auth-panel { @include auth.panel; }
+.auth-heading { @include auth.heading; }
+.form { @include auth.form; }
+.button-container { @include auth.actions; }
+.form-error { color: var(--mat-sys-error, #b3261e); margin: 0 0 1rem; }

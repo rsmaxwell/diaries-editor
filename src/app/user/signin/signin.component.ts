@@ -97,7 +97,7 @@ export class SigninComponent implements OnDestroy {
         if (generation !== this.accessTokenService.authenticationGeneration) return;
         console.log(`SigninComponent.onSubmit: success: userId: ${reply.userId}, username: ${reply.username}, knownas: ${reply.knownAs}, sessionId: ${reply.sessionId}`)
         this.accessTokenService.setToken(reply.accessToken);
-        this.accessTokenService.setUserInfo(reply.userId, reply.username, reply.knownAs, reply.sessionId);
+        this.accessTokenService.setUserInfo(reply.userId, reply.username, reply.knownAs, reply.sessionId, reply.role);
 
         this.refreshTokenService.setToken(reply.refreshToken);
         this.tokenRequestor.start(reply.refreshPeriod);

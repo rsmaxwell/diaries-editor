@@ -1,0 +1,44 @@
+@use '../../../styles/reader-navigation' as navigation;
+
+.page { @include navigation.page; }
+.users-main { @include navigation.main; }
+.users-shell { @include navigation.shell; }
+.users-heading { @include navigation.heading; }
+.empty-state { @include navigation.empty; }
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant, #ccc);
+    vertical-align: middle;
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .read-only {
+    font-style: italic;
+    opacity: 0.7;
+  }
+}
+
+.refresh { margin-top: 1rem; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+@media (max-width: 700px) {
+  .users-table th:nth-child(3), .users-table td:nth-child(3) { display: none; }
+}

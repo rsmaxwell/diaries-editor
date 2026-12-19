@@ -1,0 +1,78 @@
+<div class="page">
+  <app-fullheader [title]="title"></app-fullheader>
+
+  <main class="users-main" aria-labelledby="users-heading">
+    <div class="users-shell">
+      <header class="users-heading">
+        <p class="eyebrow">Administration</p>
+        <h1 id="users-heading">Users</h1>
+        <p>Activate new registrations, change roles, or deactivate accounts. Changes take effect when the user next refreshes their session.</p>
+      </header>
+
+      @if (loading && users.length === 0) {
+        <p class="empty-state">Loading users…</p>
+      } @else if (users.length === 0) {
+        <p class="empty-state">No users found.</p>
+      } @else {
+        <table class="users-table">
+          <caption class="visually-hidden">Registered users</caption>
+          <thead>
+            <tr>
+              <th scope="col">Username</th>
+              <th scope="col">Name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Status</th>
+              <th scope="col">Role</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of users; track user.id) {
+              <tr [attr.data-user-id]="user.id">
+                <td>{{ user.username }}</td>
+                <td>{{ user.firstName }} {{ user.lastName }}</td>
+                <td>{{ user.email }}</td>
+                <td class="status">{{ user.status }}</td>
+                <td>
+                  @if (isReadOnly(user)) {
+                    {{ user.role ?? '—' }}
+                  } @else {
+                    <select class="role-select" [attr.aria-label]="'Role for ' + user.username"
+                      [(ngModel)]="chosenRole[user.id]" [disabled]="busyId !== null">
+                      @for (role of roles; track role) {
+                        <option [value]="role">{{ role }}</option>
+                      }
+                    </select>
+                  }
+                </td>
+                <td class="actions">
+                  @if (isReadOnly(user)) {
+                    <span class="read-only">{{ readOnlyReason(user) }}</span>
+                  } @else {
+                    @if (canActivate(user)) {
+                      <button type="button" mat-stroked-button color="primary" class="activate"
+                        [disabled]="busyId !== null" (click)="activate(user)">Activate</button>
+                    }
+                    @if (canChangeRole(user)) {
+                      <button type="button" mat-stroked-button class="change-role"
+                        [disabled]="busyId !== null" (click)="changeRole(user)">Change role</button>
+                    }
+                    @if (canDeactivate(user)) {
+                      <button type="button" mat-stroked-button color="warn" class="deactivate"
+                        [disabled]="busyId !== null" (click)="deactivate(user)">Deactivate</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="refresh">
+          <button type="button" mat-button (click)="load()" [disabled]="loading">Refresh</button>
+        </div>
+      }
+    </div>
+  </main>
+
+  <app-fullfooter></app-fullfooter>
+</div>

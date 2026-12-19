@@ -35,7 +35,10 @@ export const FIELD_LABELS: Record<string, string> = {
   lastname: 'Last Name',
   knownas: 'Known as',
   email: 'Email',
-  phone: 'Phone'
+  phone: 'Phone',
+  // 0086-FEAT: account page
+  currentPassword: 'Current password',
+  newPassword: 'New password'
 };
 
 /** Kinds of value in argumentWrongType (mqtt-rpc KIND_ keys). */
@@ -162,6 +165,15 @@ export const REASON_MESSAGES: Record<string, ReasonText> = {
   imageUploadFailed: { text: "The image '{0}' could not be added; nothing was changed." },
   imageUploadUnconfirmed: { text: "Adding image '{0}' could not be confirmed. Ask an administrator to check it." },
   imagePublishFailed: { text: 'Image {0} was saved but could not be published. Do not upload it again; ask an administrator.' },
+
+  // 0086-FEAT additions (B1, B3, B8)
+  credentialsChanged: { text: 'Your password was changed. Please sign in again.' },
+  currentPasswordWrong: { text: 'Your current password is not correct.' },
+  fieldWeakPassword: { text: '{0} must include upper- and lower-case letters, a digit and a special character', keys: { 0: 'field' } },
+  fieldTooManyBytes: { text: '{0} is too long (at most {1} bytes)', keys: { 0: 'field' } },
+  userNotFound: { text: 'User {0} no longer exists. Refresh and try again.' },
+  cannotChangeOwnAccount: { text: 'You cannot change your own status or role.' },
+  cannotChangeAdmin: { text: 'Administrator accounts cannot be changed here.' },
 };
 
 /** Text for replies that carry no known reason, by status number. */

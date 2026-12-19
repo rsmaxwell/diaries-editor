@@ -4,7 +4,7 @@ import {
   insertText, REASON_MESSAGES, TIMEOUT_MESSAGE, UNREADABLE_REPLY_MESSAGE
 } from './rpc-reason';
 
-/** 0090-CHG: the codes of the approved catalogue (library 14, Diaries 64; 'success' shows nothing). */
+/** 0090-CHG + 0086-FEAT: the catalogue codes (library 14, Diaries 71; 'success' shows nothing). */
 const CATALOGUE_CODES = [
   'requestUndecodable', 'requestMissing', 'functionMissing', 'functionUnknown', 'argumentMissing', 'argumentNull',
   'argumentWrongType', 'argumentOutOfRange', 'argumentWrongSize', 'argumentTooLarge', 'argumentInvalid', 'tokenExpired',
@@ -21,12 +21,14 @@ const CATALOGUE_CODES = [
   'marqueeGeometryInvalid', 'marqueeExists', 'marqueeMismatch', 'marqueeChanged', 'marqueeFragmentType',
   'storageUnavailable', 'pathInvalid', 'pathProtected', 'directoryNotEmpty', 'fileExists', 'fileSizeInvalid',
   'fileTypeUnsupported', 'uploadInvalid', 'imageFileMissing', 'imageReferenced', 'imageDeleteFailed',
-  'imageDeleteUnconfirmed', 'imageUploadFailed', 'imageUploadUnconfirmed', 'imagePublishFailed'
+  'imageDeleteUnconfirmed', 'imageUploadFailed', 'imageUploadUnconfirmed', 'imagePublishFailed',
+  'credentialsChanged', 'currentPasswordWrong', 'fieldWeakPassword', 'fieldTooManyBytes',
+  'userNotFound', 'cannotChangeOwnAccount', 'cannotChangeAdmin'
 ];
 
 describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
   it('has English text for every catalogue code and nothing else', () => {
-    expect(CATALOGUE_CODES.length).toBe(77);
+    expect(CATALOGUE_CODES.length).toBe(84);
     expect(Object.keys(REASON_MESSAGES).sort()).toEqual([...CATALOGUE_CODES].sort());
   });
 
@@ -45,6 +47,11 @@ describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
       .toBe('This was changed by someone else (your version 3, now 5). Refresh and try again.');
     expect(describeReason({ code: 'imageNameNotFound', inserts: ['diary/images/a.png'] }))
       .toBe("Image 'diary/images/a.png' could not be found. Refresh and try again.");
+    expect(describeReason({ code: 'fieldTooManyBytes', inserts: ['newPassword', 72] }))
+      .toBe('New password is too long (at most 72 bytes)');
+    expect(describeReason({ code: 'fieldWeakPassword', inserts: ['newPassword'] }))
+      .toBe('New password must include upper- and lower-case letters, a digit and a special character');
+    expect(describeReason({ code: 'userNotFound', inserts: [9] })).toBe('User 9 no longer exists. Refresh and try again.');
   });
 
   it('shows numbers as plain digits and booleans as true or false', () => {

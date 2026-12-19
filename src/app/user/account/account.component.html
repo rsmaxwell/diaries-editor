@@ -1,0 +1,57 @@
+<div class="page">
+  <app-fullheader [title]="title"></app-fullheader>
+
+  <main class="auth-main">
+    <section class="auth-panel" aria-labelledby="account-heading">
+      <header class="auth-heading">
+        <p class="eyebrow">Your account</p>
+        <h1 id="account-heading">Change password</h1>
+        <p>Signed in as {{ username }}. After the change, your other sessions will need to sign in again.</p>
+      </header>
+
+      <form [formGroup]="form" class="form" autocomplete="on" (ngSubmit)="onSubmit()">
+        <input type="text" name="username" autocomplete="username" [value]="username ?? ''" hidden readonly>
+
+        <mat-form-field appearance="outline" class="item">
+          <mat-label>Current password</mat-label>
+          <input matInput [formControl]="currentPassword" [type]="hide ? 'password' : 'text'"
+            name="currentPassword" autocomplete="current-password" required>
+          @if (currentPassword.invalid) {
+            <mat-error>{{ errorFor(currentPassword) }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="item">
+          <mat-label>New password</mat-label>
+          <input matInput [formControl]="newPassword" [type]="hide ? 'password' : 'text'"
+            name="newPassword" autocomplete="new-password" required>
+          <button type="button" mat-icon-button matSuffix (click)="hide = !hide"
+            [attr.aria-label]="hide ? 'Show passwords' : 'Hide passwords'" [attr.aria-pressed]="!hide">
+            <mat-icon>{{ hide ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          @if (newPassword.invalid) {
+            <mat-error>{{ errorFor(newPassword) }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="item">
+          <mat-label>Confirm new password</mat-label>
+          <input matInput [formControl]="confirmPassword" [type]="hide ? 'password' : 'text'"
+            name="confirmPassword" autocomplete="new-password" required>
+          @if (confirmPassword.invalid) {
+            <mat-error>{{ errorFor(confirmPassword) }}</mat-error>
+          }
+        </mat-form-field>
+        @if (form.hasError('mismatch') && confirmPassword.touched) {
+          <p class="form-error" role="alert">The new passwords do not match.</p>
+        }
+
+        <div class="button-container">
+          <button type="submit" mat-raised-button color="primary" [disabled]="form.invalid || busy">Change password</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <app-fullfooter></app-fullfooter>
+</div>

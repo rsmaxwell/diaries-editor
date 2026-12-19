@@ -4,6 +4,16 @@
       <mat-icon>menu</mat-icon>
     </button>
     <mat-menu #applicationMenu="matMenu">
+      <button mat-menu-item (click)="onAccount()">
+        <mat-icon>key</mat-icon>
+        <span>Change password</span>
+      </button>
+      @if (isAdmin) {
+        <button mat-menu-item (click)="onUsers()">
+          <mat-icon>group</mat-icon>
+          <span>Users</span>
+        </button>
+      }
       <button mat-menu-item (click)="onSignOut()">
         <mat-icon>logout</mat-icon>
         <span>Sign out</span>

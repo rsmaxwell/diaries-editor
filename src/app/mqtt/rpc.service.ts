@@ -29,6 +29,7 @@ import { BuildInfo } from "../model/build-info";
 import { DeleteImageReply } from '../model/delete-image-reply';
 import { SessionFragmentLocks } from '../fragment/session-fragment-locks';
 import { Step13RpcDiagnostics } from './step13-rpc-diagnostics';
+import { ChangePasswordReply, UpdateUserRequest, UserSummary } from '../model/user-admin';
 
 /** A response belonging to an authentication session that has ended. */
 export class StaleAuthenticationError extends Error {
@@ -465,6 +466,42 @@ export class RpcService {
                 })
             );
         });
+    }
+
+    /** 0086-FEAT: change the signed-in user's own password; the reply carries new tokens. */
+    changePassword$(currentPassword: string, newPassword: string): Observable<ChangePasswordReply> {
+        return from(this.mqtt.getConnection()).pipe(
+            switchMap(client => this.authorisedRpcRequest<ChangePasswordReply>(
+                client,
+                Constants.replyTopic(this.mqtt.getClientId()),
+                { function: 'changePassword', args: { currentPassword, newPassword } },
+                ReplyHandler.getBufferAsObject as (buffer: Buffer) => ChangePasswordReply
+            ))
+        );
+    }
+
+    /** 0086-FEAT: ADMIN only. */
+    listUsers$(): Observable<UserSummary[]> {
+        return from(this.mqtt.getConnection()).pipe(
+            switchMap(client => this.authorisedRpcRequest<UserSummary[]>(
+                client,
+                Constants.replyTopic(this.mqtt.getClientId()),
+                { function: 'listUsers', args: {} },
+                ReplyHandler.getBufferAsObject as (buffer: Buffer) => UserSummary[]
+            ))
+        );
+    }
+
+    /** 0086-FEAT: ADMIN only; change another user's status and/or role. */
+    updateUser$(request: UpdateUserRequest): Observable<UserSummary> {
+        return from(this.mqtt.getConnection()).pipe(
+            switchMap(client => this.authorisedRpcRequest<UserSummary>(
+                client,
+                Constants.replyTopic(this.mqtt.getClientId()),
+                { function: 'updateUser', args: { ...request } },
+                ReplyHandler.getBufferAsObject as (buffer: Buffer) => UserSummary
+            ))
+        );
     }
 
     updateDiary$(diary: Diary): Observable<number> {
