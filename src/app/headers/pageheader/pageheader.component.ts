@@ -267,9 +267,8 @@ export class PageheaderComponent implements OnInit, OnDestroy {
       const file = input.files?.[0];
       if (!file) { return; }
 
+      // 0092-FEAT (Q3): open the dialog straight after the upload; the dialog lists the folder itself.
       this.rpcService.uploadFile$(file, subdir).pipe(
-        // after upload, refresh the list and show it
-        switchMap(() => this.rpcService.listFiles$(subdir)),
         take(1)
       ).subscribe({
         next: () => {

@@ -125,6 +125,40 @@ describe('FilesListDialog captured additive compatibility', () => {
     fixture.destroy();
   });
 
+  // 0092-FEAT (Q6): images are fetched only when near the view, and decoded off the main path.
+  it('loads images lazily and decodes them asynchronously in all five views', async () => {
+    const reply: any = structuredClone(fileRpcBaseline.find(c => c.caseId === 'list-populated-root')!.payload);
+    await TestBed.configureTestingModule({
+      imports: [FilesListDialogComponent],
+      providers: [
+        { provide: DIALOG_DATA, useValue: { path$: new BehaviorSubject('/'), select: false } },
+        { provide: DialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: ConfigService, useValue: { getConfig: () => Promise.resolve({ baseUrl: 'http://localhost:8081' }) } },
+        { provide: RpcService, useValue: { listFiles$: () => of(reply) } },
+        { provide: MatIconRegistry, useValue: {
+          addSvgIcon: () => {},
+          getNamedSvgIcon: () => of(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+        } },
+        { provide: Router, useValue: {} }
+      ]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FilesListDialogComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    for (const viewMode of ['large', 'medium', 'small', 'list', 'details'] as const) {
+      fixture.componentInstance.viewMode = viewMode;
+      fixture.detectChanges();
+      const images = Array.from(element.querySelectorAll<HTMLImageElement>('img.thumb-img'));
+      expect(images.length).withContext(viewMode).toBeGreaterThan(0);
+      for (const image of images) {
+        expect(image.getAttribute('loading')).withContext(viewMode).toBe('lazy');
+        expect(image.getAttribute('decoding')).withContext(viewMode).toBe('async');
+      }
+    }
+    fixture.destroy();
+  });
+
   it('returns persisted catalogue identity in catalogue-image selection mode and blocks uncatalogued files', async () => {
     const baseUrl = 'http://localhost:8081';
     const reply: any = structuredClone(fileRpcBaseline.find(c => c.caseId === 'list-populated-root')!.payload);

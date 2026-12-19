@@ -191,7 +191,8 @@ describe('PageheaderComponent', () => {
     uploaded.next({ name: 'image.png', size: 9, url: '/files/diary-1830/images/image.png', imageId: 101,
       image: { id: 101, relativePath: 'diary-1830/images/image.png', mimeType: 'image/png' } });
 
-    expect(list).toHaveBeenCalledOnceWith('diary-1830/images');
+    // 0092-FEAT (Q3): the folder is listed once, by the dialog, not before opening it.
+    expect(list).not.toHaveBeenCalled();
     expect(dialog.open).toHaveBeenCalledTimes(1);
     const [dialogComponent, options] = (dialog.open as jasmine.Spy).calls.mostRecent().args;
     expect(dialogComponent).toBe(FilesListDialogComponent);
