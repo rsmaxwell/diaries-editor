@@ -1,5 +1,5 @@
 <div class="page">
-  <app-fullheader [title]="title"></app-fullheader>
+  <app-topbar [title]="title" navLabel="Diary navigation" [navButtons]="navButtons" menuLabel="Open application menu"></app-topbar>
 
   <main class="reader-main" aria-labelledby="diary-heading">
     <div class="reader-shell">
@@ -7,7 +7,6 @@
         <header class="reader-heading">
           <p class="eyebrow">Diary {{diary.id}}</p>
           <h1 id="diary-heading">{{diary.name}}</h1>
-          <p class="supporting-text">Choose a page to begin reading, or use the drag handles to change the page order.</p>
         </header>
       } @else {
         <header class="reader-heading">

@@ -1,53 +1,58 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
 
-import { ClientBuildInfoService } from '../../build-info/client-build-info.service';
-import { RpcService } from '../../mqtt/rpc.service';
+import { AlertService } from '../../alerts/alert.service';
 import { PagefooterComponent } from './pagefooter.component';
 
+// 0085-FEAT: the footer is a self-hiding alert bar.
 describe('PagefooterComponent', () => {
   let component: PagefooterComponent;
   let fixture: ComponentFixture<PagefooterComponent>;
+  let alerts: AlertService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PagefooterComponent],
       providers: [
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
-        { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } },
-        { provide: RpcService, useValue: { getResponderVersion$: () => of({ version: 'responder-test' }) } }
+        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) }
       ]
-    })
-    .compileComponents();
+    }).compileComponents();
 
+    alerts = TestBed.inject(AlertService);
+    alerts.clear();
     fixture = TestBed.createComponent(PagefooterComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  const bar = () => fixture.nativeElement.querySelector('.alert-bar') as HTMLElement;
+
+  it('is hidden when there is no alert', () => {
+    expect(component.visible).toBeFalse();
+    expect(bar().classList).not.toContain('is-visible');
+    expect(bar().getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('preserves up, previous and next output semantics', () => {
-    const up = spyOn(component.up, 'emit');
-    const back = spyOn(component.back, 'emit');
-    const forward = spyOn(component.forward, 'emit');
+  it('shows itself while an alert is showing and hides when it closes', () => {
+    jasmine.clock().install();
+    try {
+      alerts.warning('Something to note');
+      fixture.detectChanges();
+      expect(component.visible).toBeTrue();
+      expect(bar().classList).toContain('is-visible');
+      expect(bar().getAttribute('aria-hidden')).toBeNull();
 
-    component.onUpClick();
-    component.onBackClick();
-    component.onForwardClick();
-
-    expect(up).toHaveBeenCalledOnceWith();
-    expect(back).toHaveBeenCalledOnceWith();
-    expect(forward).toHaveBeenCalledOnceWith();
+      jasmine.clock().tick(3001); // AlertService closes alerts after 3 s
+      fixture.detectChanges();
+      expect(component.visible).toBeFalse();
+      expect(bar().classList).not.toContain('is-visible');
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
-  it('gives every navigation button an accessible name', () => {
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    const labels = buttons.map(button => button.getAttribute('aria-label'));
-
-    expect(labels).toEqual(['Home', 'Up to diary', 'Previous page', 'Next page']);
+  it('no longer holds page navigation or the version (0085: header and About box)', () => {
+    expect(fixture.nativeElement.querySelector('[aria-label="Previous page"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-version-info')).toBeNull();
   });
 });

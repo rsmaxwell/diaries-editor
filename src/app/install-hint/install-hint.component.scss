@@ -1,0 +1,68 @@
+@use '../../styles/tokens' as tokens;
+
+// 0085-FEAT: as the Reader's .install-hint.
+.install-hint {
+  position: fixed;
+  z-index: 80;
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(2.5rem + env(safe-area-inset-bottom));
+  max-width: 30rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem 0.75rem 0.75rem;
+  border: 1px solid tokens.$diaries-line;
+  border-radius: 0.75rem;
+  background: tokens.$diaries-surface;
+  box-shadow: 0 6px 20px rgba(40, 36, 31, 0.22);
+  color: tokens.$diaries-ink;
+  font: 0.88rem/1.4 tokens.$diaries-font-ui;
+}
+
+.install-hint__icon {
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+.install-hint__text {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.install-hint__key {
+  display: inline-block;
+  padding: 0 0.35em;
+  border: 1px solid tokens.$diaries-line;
+  border-radius: 0.3em;
+  font-weight: 700;
+}
+
+.install-hint__close {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  margin: -0.25rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: tokens.$diaries-muted;
+  cursor: pointer;
+
+  &:hover {
+    background: tokens.$diaries-selected;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+}

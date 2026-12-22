@@ -21,7 +21,22 @@
   background: tokens.$diaries-surface;
 }
 
+/* 0085-FEAT E5: the title and the Source page actions share the first row. */
+.source-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.4rem;
+}
+
+.source-heading .viewer-controls {
+  flex: 0 1 auto;
+  margin-top: 0;
+}
+
 .source-heading h2 {
+  flex: 1 1 auto;
   margin: 0;
   overflow-wrap: anywhere;
   color: tokens.$diaries-ink;

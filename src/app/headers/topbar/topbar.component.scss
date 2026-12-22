@@ -1,0 +1,59 @@
+@use '../../../styles/shell' as shell;
+
+:host {
+  display: block;
+  flex: 0 0 auto;
+}
+
+// 0085-FEAT: short screen (see AutoHideBar) — the bar lies over the page, hidden above it, and
+// slides in when shown, as the Reader's bar does; the page gets the whole height.
+:host(.bar-auto) {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transform: translateY(-100%);
+  transition: transform 0.2s ease;
+}
+
+:host(.bar-auto.is-bar-visible) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.bar-auto) {
+    transition: none;
+  }
+}
+
+.header {
+  @include shell.toolbar(header);
+}
+
+.shell-inner {
+  @include shell.inner;
+}
+
+.shell-title {
+  @include shell.title;
+  flex: 1 1 auto;
+}
+
+// Pill and menu sit on the right; with a title the pill keeps a small gap from it.
+app-nav-pill {
+  margin-left: auto;
+}
+
+.shell-title + app-nav-pill {
+  margin-left: 0.75rem;
+}
+
+app-menu-disc {
+  margin-left: 10px;
+}
+
+.shell-inner > app-menu-disc:first-child {
+  margin-left: auto;
+}

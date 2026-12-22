@@ -1,4 +1,9 @@
 import { Subject, BehaviorSubject, of, throwError } from 'rxjs';
+import { ApplicationRef, Component, ElementRef, EnvironmentInjector, OnDestroy } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ImageViewerComponent } from './image-viewer/image-viewer.component';
+import { TextPanelComponent } from './text-panel/text-panel.component';
+import { DayviewComponent } from '../dayview/dayview.component';
 
 import { FragmentComponent } from './fragment.component';
 import { AddImageFragmentRequest, Fragment, ImageFragment } from '../model/fragment';
@@ -29,12 +34,365 @@ describe('FragmentComponent responsive layout', () => {
     expect(config.root.content[1].type).toBe('stack');
   });
 
-  it('stacks the source page above the editor on narrow viewports', () => {
+  it('shows one panel at a time with a touch-sized tab bar on narrow viewports (0085 E1)', () => {
     const config = (createComponent() as any).createLayoutConfig(true);
 
-    expect(config.root.type).toBe('column');
-    expect(config.root.content[0].height).toBe(45);
-    expect(config.root.content[1].height).toBe(55);
+    expect(config.root.type).toBe('stack');
+    expect(config.root.content.map((c: any) => c.componentType)).toEqual(['ImageViewer', 'TextPanel', 'Dayview']);
+    expect(config.root.content.map((c: any) => c.title)).toEqual(['Source', 'Entry', 'Day']);
+    expect(config.root.activeItemIndex).toBe(0);
+    expect(config.dimensions.headerHeight).toBe(44);
+    expect(config.settings.reorderEnabled).toBeFalse();
+  });
+});
+
+/**
+ * 0085-FEAT: crossing the 56rem breakpoint while editing.
+ * The real panels are replaced by stubs (they need the MQTT model); the stub stands in for
+ * the panel instance that owns the unsaved Quill text, the lock and its refresh timer.
+ * Step 1 baseline (2026-12-22, Editor 37f95df): crossing destroyed every panel, so a
+ * TextPanel's ngOnDestroy ran (stops the lock refresh, releases the lock) and its draft was
+ * lost. Step 3: the same instances are re-hosted, and destroyed only with the page.
+ */
+@Component({ selector: 'app-panel-stub', standalone: true, template: '<p>stub</p>' })
+class PanelStubComponent implements OnDestroy {
+  static created: PanelStubComponent[] = [];
+  kind = '';
+  draft: string | null = null;
+  destroyed = false;
+  constructor() { PanelStubComponent.created.push(this); }
+  ngOnDestroy(): void { this.destroyed = true; }
+}
+
+describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
+  let host: HTMLDivElement;
+  let query: { matches: boolean; listeners: Array<() => void> };
+  let heightQuery: { matches: boolean; listeners: Array<() => void> };
+  let component: FragmentComponent;
+
+  const kindOf = (type: unknown): string =>
+    type === ImageViewerComponent ? 'ImageViewer'
+      : type === TextPanelComponent ? 'TextPanel'
+        : type === DayviewComponent ? 'Dayview' : 'unknown';
+
+  const live = (kind: string) => PanelStubComponent.created.filter(p => p.kind === kind && !p.destroyed);
+
+  function cross(toNarrow: boolean): void {
+    query.matches = toNarrow;
+    query.listeners.forEach(listener => listener());
+  }
+
+  beforeEach(() => {
+    PanelStubComponent.created = [];
+    host = document.createElement('div');
+    host.style.width = '800px';
+    host.style.height = '600px';
+    document.body.appendChild(host);
+
+    query = { matches: false, listeners: [] };
+    heightQuery = { matches: false, listeners: [] };
+    const fake = (q: { matches: boolean; listeners: Array<() => void> }, media: string) => ({
+      get matches() { return q.matches; },
+      media,
+      addEventListener: (_: string, listener: () => void) => q.listeners.push(listener),
+      removeEventListener: (_: string, listener: () => void) => {
+        q.listeners = q.listeners.filter(l => l !== listener);
+      }
+    } as unknown as MediaQueryList);
+    spyOn(window, 'matchMedia').and.callFake((media: string) =>
+      media.includes('max-height') ? fake(heightQuery, media) : fake(query, media));
+
+    component = new FragmentComponent(
+      { snapshot: { paramMap: { get: () => null } } } as any,
+      { navigate: jasmine.createSpy('navigate') } as any,
+      TestBed.inject(ApplicationRef),
+      TestBed.inject(EnvironmentInjector),
+      {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
+    );
+    component.layoutContainer = new ElementRef(host);
+
+    const bind = (component as any).bindComponent.bind(component);
+    spyOn(component as any, 'bindComponent').and.callFake((container: any, type: unknown) => {
+      const before = PanelStubComponent.created.length;
+      bind(container, PanelStubComponent);
+      if (PanelStubComponent.created.length > before) {
+        PanelStubComponent.created[PanelStubComponent.created.length - 1].kind = kindOf(type);
+      }
+    });
+  });
+
+  afterEach(() => {
+    if (!destroyed) component.ngOnDestroy();
+    host.remove();
+  });
+
+  let destroyed = false;
+  beforeEach(() => { destroyed = false; });
+
+  it('creates one of each panel in the wide arrangement', () => {
+    component.ngAfterViewInit();
+
+    expect(live('ImageViewer').length).toBe(1);
+    expect(live('TextPanel').length).toBe(1);
+    expect(live('Dayview').length).toBe(1);
+    expect(PanelStubComponent.created.length).toBe(3);
+  });
+
+  it('keeps every panel, and the unsaved draft, when the width crosses to narrow and back', () => {
+    component.ngAfterViewInit();
+    const wideText = live('TextPanel')[0];
+    wideText.draft = '<p>unsaved</p>';
+
+    cross(true);
+
+    expect(PanelStubComponent.created.length).withContext('no panel re-created').toBe(3);
+    expect(PanelStubComponent.created.some(p => p.destroyed)).withContext('no panel destroyed').toBeFalse();
+    expect(live('TextPanel')).toEqual([wideText]);
+    expect(wideText.draft).toBe('<p>unsaved</p>');
+    expect(host.querySelectorAll('app-panel-stub').length).withContext('all panels hosted in the narrow arrangement').toBe(3);
+
+    cross(false);
+
+    expect(PanelStubComponent.created.length).toBe(3);
+    expect(live('TextPanel')).toEqual([wideText]);
+    expect(wideText.draft).toBe('<p>unsaved</p>');
+    expect(host.querySelectorAll('app-panel-stub').length).toBe(3);
+  });
+
+  function activePanel(): string {
+    return String((component as any).layout.rootItem.getActiveComponentItem().componentType);
+  }
+
+  function swipe(dx: number, dy = 0): void {
+    const header = host.querySelector('.lm_header') as HTMLElement;
+    const opts = (x: number, y: number) => ({ bubbles: true, clientX: x, clientY: y, pointerId: 1 });
+    header.dispatchEvent(new PointerEvent('pointerdown', opts(300, 20)));
+    header.dispatchEvent(new PointerEvent('pointerup', opts(300 + dx, 20 + dy)));
+  }
+
+  it('changes panel with a horizontal swipe on the tab bar in the narrow pager (0085 D3)', () => {
+    component.ngAfterViewInit();
+    cross(true);
+    expect(activePanel()).toBe('ImageViewer');
+
+    swipe(-120);
+    expect(activePanel()).toBe('TextPanel');
+    swipe(-120);
+    expect(activePanel()).toBe('Dayview');
+    swipe(-120);
+    expect(activePanel()).withContext('no wrap past the last panel').toBe('Dayview');
+    swipe(120);
+    expect(activePanel()).toBe('TextPanel');
+    swipe(-20);
+    expect(activePanel()).withContext('short movement is a tap').toBe('TextPanel');
+    swipe(-80, 120);
+    expect(activePanel()).withContext('mostly vertical movement is ignored').toBe('TextPanel');
+  });
+
+  function shorten(short: boolean): void {
+    heightQuery.matches = short;
+    heightQuery.listeners.forEach(listener => listener());
+  }
+
+  function swipeOn(element: Element, dx: number, dy = 0): void {
+    const opts = (x: number, y: number) => ({ bubbles: true, clientX: x, clientY: y, pointerId: 1 });
+    element.dispatchEvent(new PointerEvent('pointerdown', opts(300, 100)));
+    element.dispatchEvent(new PointerEvent('pointerup', opts(300 + dx, 100 + dy)));
+  }
+
+  it('on a short narrow screen hides the tab bar, shows dots and changes panel by swiping on it (0085)', () => {
+    component.ngAfterViewInit();
+    cross(true);
+    shorten(true);
+
+    expect(component.layoutMode).toBe('compact');
+    const tabBarShown = () => {
+      const header = host.querySelector('.lm_header') as HTMLElement | null;
+      return !!header && header.style.display !== 'none';
+    };
+    expect(tabBarShown()).withContext('no tab bar').toBeFalse();
+    expect(PanelStubComponent.created.length).withContext('same panels re-hosted').toBe(3);
+    expect(activePanel()).toBe('ImageViewer');
+
+    const visibleStub = () => Array.from(host.querySelectorAll('app-panel-stub p'))
+      .find(p => (p as HTMLElement).offsetParent !== null) ?? host.querySelector('app-panel-stub p')!;
+    swipeOn(visibleStub(), -120);
+    expect(activePanel()).toBe('TextPanel');
+    expect(component.narrowPanelIndex).toBe(1);
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    visibleStub().appendChild(svg);
+    swipeOn(svg, -120);
+    expect(activePanel()).withContext('a swipe on the image is not a panel change').toBe('TextPanel');
+
+    shorten(false);
+    expect(component.layoutMode).toBe('narrow');
+    expect(tabBarShown()).withContext('tab bar back').toBeTrue();
+    expect(activePanel()).toBe('TextPanel');
+  });
+
+  it('changes panel with a swipe on the panel itself in the narrow pager, but not on controls (0085)', () => {
+    component.ngAfterViewInit();
+    cross(true);
+    const stubBody = () => host.querySelector('app-panel-stub p') as HTMLElement;
+    const touch = (element: Element, dx: number) => {
+      const opts = (x: number) => ({ bubbles: true, clientX: x, clientY: 100, pointerId: 7, pointerType: 'touch' });
+      element.dispatchEvent(new PointerEvent('pointerdown', opts(300)));
+      element.dispatchEvent(new PointerEvent('pointerup', opts(300 + dx)));
+    };
+
+    touch(stubBody(), -120);
+    expect(activePanel()).withContext('swipe on the panel body').toBe('TextPanel');
+
+    // A scrolling panel (the Day reader) must not hand a sideways swipe to the browser: the
+    // container is marked as the pager, which the component styles turn into touch-action: pan-y
+    // on everything in the panels. (The component is built without its styles here, so the
+    // class is checked, not the computed style.)
+    expect(host.classList.contains('in-pager')).withContext('pager class').toBeTrue();
+    expect(host.classList.contains('is-compact')).toBeFalse();
+
+    const button = document.createElement('button');
+    stubBody().appendChild(button);
+    touch(button, -120);
+    expect(activePanel()).withContext('a drag that starts on a button is not a swipe').toBe('TextPanel');
+
+    const text = document.createElement('div');
+    text.className = 'ql-editor';
+    stubBody().appendChild(text);
+    touch(text, -120);
+    expect(activePanel()).withContext('a finger may swipe across the text').toBe('Dayview');
+    text.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 100, pointerId: 1, pointerType: 'mouse' }));
+    text.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 420, clientY: 100, pointerId: 1, pointerType: 'mouse' }));
+    expect(activePanel()).withContext('a mouse drag on text selects; it is not a swipe').toBe('Dayview');
+  });
+
+  it('changes panel with a swipe on the source image only while it is at Fit page (0085)', () => {
+    component.ngAfterViewInit();
+    cross(true);
+    const viewer = document.createElement('app-image-viewer');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    viewer.appendChild(svg);
+    (host.querySelector('app-panel-stub p') as HTMLElement).appendChild(viewer);
+
+    swipeOn(svg, -120);
+    expect(activePanel()).withContext('zoomed or panned image: a drag pans').toBe('ImageViewer');
+
+    viewer.setAttribute('data-at-fit', 'true');
+    swipeOn(svg, -120);
+    expect(activePanel()).withContext('image at Fit page: a swipe changes panel').toBe('TextPanel');
+  });
+
+  it('uses no tab bar in the compact layout configuration (0085)', () => {
+    const config = (component as any).createLayoutConfig(true, true);
+    expect(config.root.type).toBe('stack');
+    expect(config.settings.hasHeaders).toBeFalse();
+    expect(config.dimensions.headerHeight).toBe(0);
+  });
+
+  it('returns to the same panel after going wide and narrow again (0085 E1)', () => {
+    component.ngAfterViewInit();
+    cross(true);
+    swipe(-120);
+    expect(activePanel()).toBe('TextPanel');
+
+    cross(false);
+    cross(true);
+    expect(activePanel()).toBe('TextPanel');
+    expect(PanelStubComponent.created.length).toBe(3);
+  });
+
+  it('destroys each panel once when the page is destroyed after crossing', () => {
+    component.ngAfterViewInit();
+    cross(true);
+
+    component.ngOnDestroy();
+    destroyed = true;
+
+    expect(PanelStubComponent.created.length).toBe(3);
+    expect(PanelStubComponent.created.every(p => p.destroyed)).toBeTrue();
+  });
+
+  it('keeps the panels when a change event does not cross the breakpoint', () => {
+    component.ngAfterViewInit();
+    const text = live('TextPanel')[0];
+
+    cross(false);
+
+    expect(text.destroyed).toBeFalse();
+    expect(PanelStubComponent.created.length).toBe(3);
+  });
+});
+
+describe('FragmentComponent panel actions (0085 E5)', () => {
+  it('performs each command sent from the panels', async () => {
+    const component = new FragmentComponent(
+      { snapshot: { paramMap: { get: () => null } } } as any,
+      { navigate: jasmine.createSpy('navigate') } as any,
+      {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
+    );
+    const methods = [
+      'onAddButtonClick', 'onDeleteButtonClick', 'onAddImageFragmentClick', 'onCreateMarqueeClick',
+      'onEditMarqueeClick', 'onDeleteMarqueeClick', 'onSelectImageForFragmentClick',
+      'onClearImageForFragmentClick', 'onSetImageLinkClick', 'onClearImageLinkClick', 'onShowOnSourcePageClick'
+    ];
+    const spies = Object.fromEntries(methods.map(m => [m, spyOn(component as any, m).and.resolveTo()]));
+    const run = (command: any) => (component as any).runCommand(command);
+
+    await run({ kind: 'add' });
+    await run({ kind: 'delete' });
+    await run({ kind: 'addImageFragment' });
+    await run({ kind: 'createMarquee' });
+    await run({ kind: 'editMarquee' });
+    await run({ kind: 'deleteMarquee' });
+    await run({ kind: 'selectImage' });
+    await run({ kind: 'clearImage' });
+    await run({ kind: 'setImageLink', url: 'https://example.test/' });
+    await run({ kind: 'clearImageLink' });
+    await run({ kind: 'showOnSourcePage' });
+
+    for (const m of methods) expect(spies[m]).withContext(m).toHaveBeenCalledTimes(1);
+    expect(spies['onSetImageLinkClick']).toHaveBeenCalledWith('https://example.test/');
+  });
+});
+
+describe('FragmentComponent previous/next fragment and page (0085)', () => {
+  it('asks the Responder for the neighbouring fragments and goes to them, on their own page and diary', () => {
+    const selected = new BehaviorSubject<any>({ id: 7, pageId: 3, year: 1830, month: 2, day: 1, sequence: 1 });
+    const params = new BehaviorSubject<any>({ get: (k: string) => ({ diaryId: '1', pageId: '3', fragmentId: '7' } as any)[k] ?? null });
+    const router = { navigate: jasmine.createSpy('navigate').and.resolveTo(true) };
+    const rpc = {
+      getAdjacentFragment$: jasmine.createSpy('getAdjacentFragment$').and.callFake((_id: number, direction: string) =>
+        of(direction === 'next'
+          ? { id: 9, pageId: 4, diaryId: 1, year: 1830, month: 2, day: 2 }
+          : null))
+    };
+    const modelContext = {
+      selectedFragment$: selected,
+      pages$: of([{ id: 3, sequence: 1 }, { id: 4, sequence: 2 }]),
+      setDiaryId: () => {}, setPageId: () => {}, setFragmentId: () => {}, setMarqueeId: () => {},
+      getLivePage$: () => of(null)
+    };
+    const component = new FragmentComponent(
+      { paramMap: params, snapshot: { paramMap: { get: () => null } } } as any,
+      router as any,
+      {} as any, {} as any, modelContext as any, {} as any, rpc as any, {} as any, {} as any, {} as any
+    );
+
+    component.ngOnInit();
+
+    expect(rpc.getAdjacentFragment$).toHaveBeenCalledWith(7, 'previous');
+    expect(rpc.getAdjacentFragment$).toHaveBeenCalledWith(7, 'next');
+    expect(component.previousFragment).toBeNull();
+    expect(component.nextFragment?.id).toBe(9);
+    expect(component.hasPreviousPage).withContext('first page').toBeFalse();
+    expect(component.hasNextPage).toBeTrue();
+
+    component.onNextFragmentPressed();
+    expect(router.navigate).toHaveBeenCalledWith(['/diary', 1, 4, 9]);
+
+    component.onPreviousFragmentPressed();
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    component.ngOnDestroy();
   });
 });
 

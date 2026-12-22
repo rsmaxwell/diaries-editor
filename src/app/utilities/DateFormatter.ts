@@ -41,6 +41,18 @@ export class DateFormatter {
         }
     }
 
+    static weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    /**
+     * 0085-FEAT: the Reader's day heading ("EEEE d MMMM yyyy", e.g. "Monday 1 February 1830");
+     * the numeric form when the date is not a valid calendar date.
+     */
+    get readerFormattedDate(): string {
+        if (!this.isDateValid) return this.formattedDate;
+        const weekday = DateFormatter.weekdayNames[new Date(this.year, this.month - 1, this.day).getDay()];
+        return `${weekday} ${this.day} ${DateFormatter.monthNames[this.month - 1]} ${this.year}`;
+    }
+
     /**
      * Returns true if the given year/month/day form a valid calendar date.
      */

@@ -1,40 +1,44 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
 
-import { ClientBuildInfoService } from '../../build-info/client-build-info.service';
-import { RpcService } from '../../mqtt/rpc.service';
+import { AlertService } from '../../alerts/alert.service';
 import { FullfooterComponent } from './fullfooter.component';
 
 describe('FullfooterComponent', () => {
-  let component: FullfooterComponent;
   let fixture: ComponentFixture<FullfooterComponent>;
-  const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+  let alerts: AlertService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FullfooterComponent],
-      providers: [
-        { provide: Router, useValue: router },
-        { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } },
-        { provide: RpcService, useValue: { getResponderVersion$: () => of({ version: 'responder-test' }) } }
-      ]
-    })
-    .compileComponents();
-
+      providers: [{ provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) }]
+    }).compileComponents();
+    alerts = TestBed.inject(AlertService);
+    alerts.clear();
     fixture = TestBed.createComponent(FullfooterComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  const bar = () => fixture.nativeElement.querySelector('.alert-bar') as HTMLElement;
+
+  it('is the common self-hiding alert bar: no buttons, no versions (0085)', () => {
+    expect(fixture.nativeElement.querySelector('app-pagefooter')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('button').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('app-version-info')).withContext('versions are in About').toBeNull();
+    expect(bar().classList).withContext('hidden with no alert').not.toContain('is-visible');
   });
 
-  it('keeps the application navigation actions available', () => {
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    const labels = buttons.map(button => button.getAttribute('aria-label'));
-
-    expect(labels).toEqual(['Home', 'Diaries', 'Pages']);
+  it('pops up while an alert is showing, then hides (0085)', () => {
+    jasmine.clock().install();
+    try {
+      alerts.warning('Something to note');
+      fixture.detectChanges();
+      expect(bar().classList).toContain('is-visible');
+      jasmine.clock().tick(3001);
+      fixture.detectChanges();
+      expect(bar().classList).not.toContain('is-visible');
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 });

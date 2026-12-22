@@ -6,7 +6,9 @@ import {
   ElementRef,
   OnInit,
   OnDestroy,
-  AfterViewInit
+  AfterViewInit,
+  HostBinding,
+  Optional
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Marquee } from '../../model/marquee';
@@ -27,6 +29,7 @@ import { AccessTokenService } from '../../user/token/accessTokenService';
 import { FragmentLockService } from '../fragment-lock.service';
 import { nextFragmentSequence } from '../image-fragment-authoring';
 import { alertText } from '../../utilities/rpc-reason';
+import { SourceActionsComponent } from '../panel-actions.component';
 
 
 interface ResizeEdge {
@@ -75,7 +78,7 @@ interface PinchInteraction {
 @Component({
   selector: 'app-image-viewer',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SourceActionsComponent],
   templateUrl: './image-viewer.component.html',
   styleUrls: ['./image-viewer.component.scss']
 })
@@ -109,6 +112,23 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
   private diary: Diary = Diary.default;
   private page: Page = Page.default;
   private editMarqueeMode = false;
+
+  /**
+   * 0085-FEAT: the image is at "Fit page" (and not being edited). In the Editor's pager a sideways
+   * swipe on it then changes panel instead of panning; FragmentComponent reads this attribute.
+   */
+  get atFitPage(): boolean {
+    return this.scale === 1 && this.offsetX === 0 && this.offsetY === 0 && !this.editMarqueeMode;
+  }
+
+  @HostBinding('attr.data-at-fit')
+  get atFitPageAttr(): string | null {
+    return this.atFitPage ? 'true' : null;
+  }
+
+  private inPager(): boolean {
+    return !!this.hostRef?.nativeElement?.closest?.('.in-pager');
+  }
   private marqueeUpdateInFlight = false;
 
   imageURL: string = '';
@@ -125,7 +145,8 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     private configService: ConfigService,
     private modelContext: ModelContext,
     private accessTokenService: AccessTokenService,
-    private fragmentLockService: FragmentLockService
+    private fragmentLockService: FragmentLockService,
+    @Optional() private hostRef?: ElementRef<HTMLElement>
   ) {
   };
 
@@ -374,6 +395,12 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.cleanupAllPointers();
       }
 
+      return;
+    }
+
+    if (this.atFitPage && this.inPager()) {
+      // 0085-FEAT: at Fit page in the pager a one-finger drag is a panel swipe, not a pan.
+      console.log('ImageViewerComponent.beginSinglePointerInteraction: at fit in pager, not panning');
       return;
     }
 

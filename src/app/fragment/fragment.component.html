@@ -1,21 +1,21 @@
-<app-pageheader
-    (add)="onAddButtonClick()"
-    (addImageFragment)="onAddImageFragmentClick()"
-    (delete)="onDeleteButtonClick()"
-    (listFiles)="openFilesDialog()"
-    (createMarquee)="onCreateMarqueeClick()"
-    (editMarquee)="onEditMarqueeClick()"
-    (deleteMarquee)="onDeleteMarqueeClick()">
-</app-pageheader>
+<!-- 0085-FEAT E5: page actions moved onto the Source page and Transcription panels. -->
+<app-pageheader (listFiles)="openFilesDialog()"
+    (back)="onBackPressed()" (up)="onUpPressed()" (forward)="onForwardPressed()"
+    (previousFragment)="onPreviousFragmentPressed()" (nextFragment)="onNextFragmentPressed()"
+    [hasPreviousPage]="hasPreviousPage" [hasNextPage]="hasNextPage"
+    [hasPreviousFragment]="!!previousFragment" [hasNextFragment]="!!nextFragment"></app-pageheader>
 
-<app-image-fragment-reference
-    (selectImage)="onSelectImageForFragmentClick()"
-    (clearImage)="onClearImageForFragmentClick()"
-    (setImageLink)="onSetImageLinkClick($event)"
-    (clearImageLink)="onClearImageLinkClick()"
-    (showOnSourcePage)="onShowOnSourcePageClick()">
-</app-image-fragment-reference>
+<!-- 0085-FEAT: the in-pager / is-compact classes are set by loadResponsiveLayout(). -->
+<div #layoutContainer class="layout-container"
+    role="region" aria-label="Fragment image and transcription workspace"></div>
 
-<div #layoutContainer class="layout-container" role="region" aria-label="Fragment image and transcription workspace"></div>
+@if (layoutMode === 'compact') {
+  <!-- 0085-FEAT: short screens — which panel is showing; swipe on the panel to change it. -->
+  <div class="panel-dots" role="status" [attr.aria-label]="'Showing ' + panelTitles[narrowPanelIndex]">
+    @for (title of panelTitles; track title; let i = $index) {
+      <span [class.is-current]="i === narrowPanelIndex"></span>
+    }
+  </div>
+}
 
-<app-pagefooter (back)="onBackPressed()" (up)="onUpPressed()" (forward)="onForwardPressed()"></app-pagefooter>
+<app-pagefooter></app-pagefooter>

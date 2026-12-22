@@ -1,7 +1,5 @@
 <section class="annual-editor" aria-label="Diary-year editorial content">
-  <h2>Annual editorial content</h2>
-  <p class="diary-scope">Opened from diary: <strong>{{ diaryName || ('Diary ' + diaryId) }}</strong> (Diary {{ diaryId }}); annual fragments belong to the calendar year, not this diary</p>
-  <p>Preambles appear before the year's dated entries; epilogues appear afterwards.</p>
+  <h2>Annual Fragment</h2>
   <div>
     <label>Year <input type="number" min="1" max="9999" step="1" [(ngModel)]="year"
       (change)="changeYear()" [disabled]="signOutSuspended || busy || editingId !== null || hasNewDraft()" /></label>

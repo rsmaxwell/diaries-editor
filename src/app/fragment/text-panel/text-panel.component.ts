@@ -24,6 +24,7 @@ import { Router } from '@angular/router';
 import { FragmentLockService } from '../fragment-lock.service';
 import { ConfigService } from '../../config/config.service';
 import { buildLegacyImageBaseUrl, resolveLegacyFragmentHtml, restoreLegacyFragmentHtml } from '../../utilities/legacy-fragment-html.pipe';
+import { FragmentActionsComponent, FragmentImageReferenceComponent } from '../panel-actions.component';
 
 @Component({
   selector: 'app-text-panel',
@@ -36,7 +37,9 @@ import { buildLegacyImageBaseUrl, resolveLegacyFragmentHtml, restoreLegacyFragme
     MatFormFieldModule,
     MatInputModule,
     MatDatepickerModule,
-    MatNativeDateModule
+    MatNativeDateModule,
+    FragmentActionsComponent,
+    FragmentImageReferenceComponent
   ],
   templateUrl: './text-panel.component.html',
   styleUrls: ['./text-panel.component.scss']
@@ -837,7 +840,10 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** 0069 E5: discard the draft and load the latest saved version (no confirmation, owner decision 2026-12-16). */
+  /**
+   * 0069 E5 / 0085 E4: discard the draft and load the latest saved version (no confirmation,
+   * owner decisions 2026-12-16 and 2026-12-22). Used both after a conflict and to undo ordinary edits.
+   */
   refreshFromServer(): void {
     const latest = this.latestServerFragment;
     if (!latest || this.saveInFlight || this.signOutFrozen || this.fragment?.id !== latest.id) return;
@@ -867,7 +873,12 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     }
     this.updateEditorReadOnlyState();
     // No edits remain: releases this editor's lock if it still holds one.
-    this.reconcileFragmentLock('refreshed after conflict');
+    this.reconcileFragmentLock('refreshed');
+  }
+
+  /** 0085 E4: Refresh is shown with Save (to undo the edits) and during a conflict. */
+  get showRefresh(): boolean {
+    return this.retainedEditConflict || (!this.isLockedByOther && this.hasEdits);
   }
 
   /** 0069: Save is shown only when there is something to save and it may be saved. */

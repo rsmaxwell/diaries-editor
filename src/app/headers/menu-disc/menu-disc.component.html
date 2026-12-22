@@ -1,0 +1,37 @@
+<button type="button" class="menu-disc" title="Menu" [attr.aria-label]="ariaLabel" #menuButton
+  [matMenuTriggerFor]="discMenu" (menuOpened)="opened.emit()" (menuClosed)="closed.emit()">
+  <svg class="icon icon--menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></svg>
+</button>
+<mat-menu #discMenu="matMenu" xPosition="before">
+  @for (item of items; track item.label) {
+    <button mat-menu-item [disabled]="item.disabled" [attr.aria-label]="item.ariaLabel ?? null"
+      [attr.title]="item.title ?? null" (click)="item.action()">
+      @if (item.svgIcon) { <mat-icon [svgIcon]="item.svgIcon"></mat-icon> }
+      @else if (item.icon) { <mat-icon>{{ item.icon }}</mat-icon> }
+      <span>{{ item.label }}</span>
+    </button>
+  }
+  @if (items.length) { <mat-divider></mat-divider> }
+  <button mat-menu-item (click)="onHome()">
+    <mat-icon>home</mat-icon>
+    <span>Home</span>
+  </button>
+  <button mat-menu-item (click)="onAccount()">
+    <mat-icon>key</mat-icon>
+    <span>Change password</span>
+  </button>
+  @if (isAdmin) {
+    <button mat-menu-item (click)="onUsers()">
+      <mat-icon>group</mat-icon>
+      <span>Users</span>
+    </button>
+  }
+  <button mat-menu-item (click)="onAbout()">
+    <mat-icon>info</mat-icon>
+    <span>About</span>
+  </button>
+  <button mat-menu-item (click)="onSignOut()">
+    <mat-icon>logout</mat-icon>
+    <span>Sign out</span>
+  </button>
+</mat-menu>

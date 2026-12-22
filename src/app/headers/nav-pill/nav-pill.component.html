@@ -1,0 +1,11 @@
+<nav class="editor-nav" [attr.aria-label]="ariaLabel">
+  @for (button of buttons; track $index) {
+    @if (button) {
+      <button type="button" [attr.title]="button.title ?? button.label" [attr.aria-label]="button.label" (click)="button.action()">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="path(button.icon)"/></svg>
+      </button>
+    } @else {
+      <span class="nav-gap" aria-hidden="true"></span>
+    }
+  }
+</nav>

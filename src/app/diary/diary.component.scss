@@ -40,3 +40,18 @@
 @include navigation.drag-states;
 @include navigation.narrow;
 @include navigation.reduced-motion;
+
+// 0085-FEAT: the diary name on one 24px line (after the shared heading rules, narrow included).
+.reader-heading h1 {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+// 0085-FEAT: keep the diary name and "Annual Fragment" close under the top bar.
+.reader-shell {
+  padding-top: 0.75rem;
+}
+
+.reader-heading {
+  margin-bottom: 0.5rem;
+}

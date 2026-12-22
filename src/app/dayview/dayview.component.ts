@@ -85,7 +85,7 @@ export class DayviewComponent implements OnInit, OnDestroy {
           this.dateSelected = true;
 
           const dateFormatter = new DateFormatter(this.year, this.month, this.day);
-          this.formattedDate = dateFormatter.formattedDate;
+          this.formattedDate = dateFormatter.readerFormattedDate;
           this.isDateValid = dateFormatter.isDateValid;
         } else {
           this.dateSelected = false;

@@ -1,13 +1,14 @@
 // fragment.component.ts
-import { Component, OnInit, ViewChild, OnDestroy, ElementRef, AfterViewInit, ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, EventEmitter } from '@angular/core';
+import { Component, OnInit, ViewChild, OnDestroy, ElementRef, AfterViewInit, ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, EventEmitter, Injector, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PageheaderComponent } from '../headers/pageheader/pageheader.component';
 import { PagefooterComponent } from '../headers/pagefooter/pagefooter.component';
-import { GoldenLayout, RowOrColumnItemConfig, Side, LayoutConfig } from 'golden-layout';
+import { GoldenLayout, RowOrColumnItemConfig, Side, LayoutConfig, StackItemConfig } from 'golden-layout';
 import { ImageViewerComponent } from './image-viewer/image-viewer.component';
 import { TextPanelComponent } from './text-panel/text-panel.component';
 import { ModelContext } from '../model/model-context';
-import { BehaviorSubject, combineLatest, distinctUntilChanged, filter, firstValueFrom, map, Observable, Subject, switchMap, take, takeUntil, timeout } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, filter, firstValueFrom, forkJoin, map, Observable, of, Subject, switchMap, take, takeUntil, timeout } from 'rxjs';
+import { AdjacentFragment } from '../model/adjacent-fragment';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DayviewComponent } from '../dayview/dayview.component';
 import { Page } from '../model/page';
@@ -20,7 +21,7 @@ import { AlertService } from '../alerts/alert.service';
 import { FragmentLockService } from './fragment-lock.service';
 import { AddImageFragmentRequest, Fragment, hasAuthoritativePage, ImageFragment, isImageFragment, isMarqueeFragment, requireSafeImageLinkUrl } from '../model/fragment';
 import { canAddImageFragment, nextFragmentSequence } from './image-fragment-authoring';
-import { ImageFragmentReferenceComponent } from './image-fragment-reference.component';
+import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { imageFragmentAuthoringErrorMessage } from './image-fragment-authoring-errors';
@@ -34,12 +35,11 @@ import { alertText } from '../utilities/rpc-reason';
     CommonModule,
     PageheaderComponent,
     PagefooterComponent,
-    ImageFragmentReferenceComponent,
     DialogModule
   ],
   templateUrl: './fragment.component.html',
   styleUrls: ['./fragment.component.scss'],
-  providers: [ImageFragmentActionStateService]
+  providers: [ImageFragmentActionStateService, FragmentActionsService]
 })
 export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
@@ -49,10 +49,91 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   private layout: GoldenLayout | undefined;
   private resizeObserver?: ResizeObserver;
   private editorBreakpoint?: MediaQueryList;
-  private layoutMode?: 'wide' | 'narrow';
+  /** 0085-FEAT: short screens (e.g. a phone in landscape) — the narrow pager without its tab bar. */
+  private compactBreakpoint?: MediaQueryList;
+  layoutMode?: 'wide' | 'narrow' | 'compact';
+  readonly panelTitles = ['Source', 'Entry', 'Day'];
+  /**
+   * 0085-FEAT Step 3: one Angular instance per panel type for the life of the page.
+   * Golden Layout containers only host the panel's element, so changing the arrangement
+   * moves the panels instead of destroying them (keeps the unsaved text, the lock, its
+   * refresh timer and the conflict state).
+   */
+  private readonly panels = new Map<string, ComponentRef<unknown>>();
+  private rearranging = false;
+
+  /** 0085-FEAT E1: narrow pager — the panel shown, kept across rearrangements. */
+  narrowPanelIndex = 0;
+  private swipeStart: { x: number; y: number; time: number } | null = null;
+  static readonly SWIPE_MIN_PX = 48;
+  /** A swipe is a quick flick; a slower drag is left to whatever is under the finger. */
+  static readonly SWIPE_MAX_MS = 700;
+  /** Controls never start a panel swipe. */
+  static readonly SWIPE_EXCLUDED = 'input, textarea, select, button, a, [role="slider"], .marquee-target, .selected-outline';
+  /** Text: a finger may swipe across it, but a mouse drag there selects text. */
+  static readonly SWIPE_TEXT = '.ql-editor, [contenteditable="true"]';
+
+  /**
+   * 0085-FEAT: in the pager (narrow or compact) a sideways swipe anywhere on the Source page,
+   * Transcription or Day reader panel — or on the tab bar — changes panel. On the source image
+   * only while it is at "Fit page" (the viewer then does not pan); zoomed in, a drag pans.
+   */
+  private swipeMayStartAt(target: Element | null, pointerType: string): boolean {
+    if (this.layoutMode === 'wide' || !target?.closest) return false;
+    if (target.closest('.lm_header')) return true;
+    if (target.closest(FragmentComponent.SWIPE_EXCLUDED)) return false;
+    if (target.closest(FragmentComponent.SWIPE_TEXT)) return pointerType !== 'mouse';
+    if (target.closest('svg')) {
+      return target.closest('app-image-viewer')?.getAttribute('data-at-fit') === 'true';
+    }
+    return true;
+  }
+
+  /** Pointers currently down: a second finger (pinch) is never a swipe. */
+  private readonly swipePointers = new Set<number>();
+  private readonly onSwipeDown = (event: PointerEvent): void => {
+    // The first finger of a new touch: forget pointers whose "up" happened outside the layout.
+    if (event.isPrimary) this.swipePointers.clear();
+    this.swipePointers.add(event.pointerId);
+    const target = event.target as Element | null;
+    this.swipeStart = this.swipePointers.size === 1 && this.swipeMayStartAt(target, event.pointerType)
+      ? { x: event.clientX, y: event.clientY, time: event.timeStamp }
+      : null;
+  };
+  private readonly onSwipeUp = (event: PointerEvent): void => {
+    this.swipePointers.delete(event.pointerId);
+    const start = this.swipeStart;
+    this.swipeStart = null;
+    if (!start || this.layoutMode === 'wide') return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < FragmentComponent.SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (event.timeStamp - start.time > FragmentComponent.SWIPE_MAX_MS) return;
+    const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    if (selection && !selection.isCollapsed && event.pointerType === 'mouse') return;
+    this.stepNarrowPanel(dx < 0 ? 1 : -1);
+  };
+
+  private readonly onSwipeCancel = (event: PointerEvent): void => {
+    this.swipePointers.delete(event.pointerId);
+    this.swipeStart = null;
+  };
   private readonly onEditorBreakpointChange = (): void => this.loadResponsiveLayout();
 
   pages: Page[] = [];
+  /** 0085-FEAT: the current page (route) and its neighbouring fragments in date order. */
+  private currentPageId: number | null = null;
+  previousFragment: AdjacentFragment | null = null;
+  nextFragment: AdjacentFragment | null = null;
+
+  get hasPreviousPage(): boolean {
+    return this.pages.findIndex(p => p.id === this.currentPageId) >= 1;
+  }
+
+  get hasNextPage(): boolean {
+    const i = this.pages.findIndex(p => p.id === this.currentPageId);
+    return i >= 0 && i < this.pages.length - 1;
+  }
 
   constructor(
     private route: ActivatedRoute,
@@ -64,7 +145,9 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     private rpcService: RpcService,
     private alertService: AlertService,
     private fragmentLockService: FragmentLockService,
-    private imageFragmentActionState: ImageFragmentActionStateService
+    private imageFragmentActionState: ImageFragmentActionStateService,
+    @Optional() private fragmentActions?: FragmentActionsService,
+    @Optional() private injector?: Injector
   ) { }
 
   // ---------------------------------------------------------------------------
@@ -72,6 +155,11 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   // ---------------------------------------------------------------------------
 
   ngOnInit(): void {
+    // 0085-FEAT E5: actions raised from the panels.
+    this.fragmentActions?.command$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(command => void this.runCommand(command));
+
     // Resolve ids from this route or any parent using the helper
     const diaryId$ = this.idFromRoute$('diaryId');
     const pageId$ = this.idFromRoute$('pageId');
@@ -79,7 +167,24 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Push into ModelContext (allow null to clear; ModelContext guards handle NaN)
     diaryId$.pipe(takeUntil(this.destroy$)).subscribe(id => this.modelContext.setDiaryId(id));
-    pageId$.pipe(takeUntil(this.destroy$)).subscribe(id => this.modelContext.setPageId(id));
+    pageId$.pipe(takeUntil(this.destroy$)).subscribe(id => {
+      this.currentPageId = id;
+      this.modelContext.setPageId(id);
+    });
+
+    // 0085-FEAT: the previous/next fragment in date order, for the ‹ and › buttons. Asked again
+    // when the fragment, its date or its position changes.
+    this.modelContext.selectedFragment$.pipe(
+      map(f => f ? { id: f.id, key: `${f.id}|${f.year}|${f.month}|${f.day}|${f.sequence}` } : null),
+      distinctUntilChanged((a, b) => a?.key === b?.key),
+      switchMap(f => f
+        ? forkJoin([this.adjacentFragment$(f.id, 'previous'), this.adjacentFragment$(f.id, 'next')])
+        : of([null, null] as [AdjacentFragment | null, AdjacentFragment | null])),
+      takeUntil(this.destroy$)
+    ).subscribe(([previous, next]) => {
+      this.previousFragment = previous;
+      this.nextFragment = next;
+    });
 
     // Normalize fragment id (null when absent or 0)
     const fragmentIdOrNull$ = rawFragId$.pipe(
@@ -155,6 +260,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.editorBreakpoint = window.matchMedia('(max-width: 56rem)');
     this.editorBreakpoint.addEventListener('change', this.onEditorBreakpointChange);
+    this.compactBreakpoint = window.matchMedia('(max-height: 30rem)');
+    this.compactBreakpoint.addEventListener('change', this.onEditorBreakpointChange);
     this.loadResponsiveLayout();
 
     this.resizeObserver = new ResizeObserver(entries => {
@@ -164,9 +271,54 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
     this.resizeObserver.observe(this.layoutContainer.nativeElement);
+
+    // 0085-FEAT D3/E1: in the narrow pager, a horizontal swipe on the tab bar changes panel.
+    const host = this.layoutContainer.nativeElement;
+    host.addEventListener('pointerdown', this.onSwipeDown);
+    host.addEventListener('pointerup', this.onSwipeUp);
+    host.addEventListener('pointercancel', this.onSwipeCancel);
   }
 
-  private createLayoutConfig(narrow: boolean): LayoutConfig {
+  private narrowStack(): any {
+    const root = this.layout?.rootItem as any;
+    return this.layoutMode !== 'wide' && root?.isStack ? root : null;
+  }
+
+  private stepNarrowPanel(step: number): void {
+    const stack = this.narrowStack();
+    if (!stack) return;
+    const items: any[] = stack.contentItems ?? [];
+    const next = items.indexOf(stack.getActiveComponentItem()) + step;
+    if (next < 0 || next >= items.length) return;
+    stack.setActiveComponentItem(items[next], false, true);
+    this.narrowPanelIndex = next;
+  }
+
+  private createLayoutConfig(narrow: boolean, compact = false): LayoutConfig {
+    if (narrow) {
+      // 0085-FEAT E1/E2: below 56rem one panel at a time, chosen by the tab bar.
+      return {
+        root: <StackItemConfig>{
+          type: 'stack',
+          activeItemIndex: this.narrowPanelIndex,
+          content: [
+            { type: 'component', componentType: 'ImageViewer', title: 'Source' },
+            { type: 'component', componentType: 'TextPanel', title: 'Entry' },
+            { type: 'component', componentType: 'Dayview', title: 'Day' }
+          ]
+        },
+        settings: {
+          // 0085-FEAT: on short screens no tab bar — swipe on the panel; dots show where you are.
+          hasHeaders: !compact,
+          reorderEnabled: false,
+          showPopoutIcon: false,
+          showMaximiseIcon: false,
+          showCloseIcon: false
+        },
+        dimensions: { headerHeight: compact ? 0 : 44 },
+        header: { show: compact ? false : Side.top, close: false }
+      };
+    }
     return {
       root: <RowOrColumnItemConfig>{
         type: narrow ? 'column' : 'row',
@@ -174,7 +326,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
           {
             type: 'component',
             componentType: 'ImageViewer',
-            title: 'Source page',
+            title: 'Source',
             width: 50,
             height: narrow ? 45 : undefined
           },
@@ -186,13 +338,13 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
               {
                 type: 'component',
                 componentType: 'TextPanel',
-                title: 'Transcription'
+                title: 'Entry'
               }
               ,
               {
                 type: 'component',
                 componentType: 'Dayview',
-                title: 'Day reader'
+                title: 'Day'
               }
             ]
           }
@@ -214,11 +366,27 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   private loadResponsiveLayout(): void {
     if (!this.layout || !this.editorBreakpoint) return;
 
-    const nextMode = this.editorBreakpoint.matches ? 'narrow' : 'wide';
+    const nextMode = !this.editorBreakpoint.matches ? 'wide'
+      : this.compactBreakpoint?.matches ? 'compact' : 'narrow';
     if (this.layoutMode === nextMode) return;
 
+    const stack = this.narrowStack();
+    if (stack) {
+      const index = (stack.contentItems ?? []).indexOf(stack.getActiveComponentItem());
+      if (index >= 0) this.narrowPanelIndex = index;
+    }
     this.layoutMode = nextMode;
-    this.layout.loadLayout(this.createLayoutConfig(nextMode === 'narrow'));
+    // Set directly (not by template binding) so the touch rules apply as the layout is rebuilt,
+    // before the next change detection.
+    const container = this.layoutContainer.nativeElement.classList;
+    container.toggle('in-pager', nextMode !== 'wide');
+    container.toggle('is-compact', nextMode === 'compact');
+    this.rearranging = true;
+    try {
+      this.layout.loadLayout(this.createLayoutConfig(nextMode !== 'wide', nextMode === 'compact'));
+    } finally {
+      this.rearranging = false;
+    }
   }
 
   ngOnDestroy(): void {
@@ -228,11 +396,39 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     this.destroy$.complete();
 
     this.resizeObserver?.disconnect();
+    const host = this.layoutContainer?.nativeElement;
+    host?.removeEventListener('pointerdown', this.onSwipeDown);
+    host?.removeEventListener('pointerup', this.onSwipeUp);
+    host?.removeEventListener('pointercancel', this.onSwipeCancel);
     this.editorBreakpoint?.removeEventListener('change', this.onEditorBreakpointChange);
+    this.compactBreakpoint?.removeEventListener('change', this.onEditorBreakpointChange);
 
     if (this.layout) {
       this.layout.destroy();
       console.log('FragmentComponent: destroyed GoldenLayout');
+    }
+    for (const key of [...this.panels.keys()]) {
+      this.destroyPanel(key);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Panel actions (0085-FEAT E5)
+  // ---------------------------------------------------------------------------
+
+  private async runCommand(command: FragmentCommand): Promise<void> {
+    switch (command.kind) {
+      case 'add': return this.onAddButtonClick();
+      case 'delete': return this.onDeleteButtonClick();
+      case 'addImageFragment': return this.onAddImageFragmentClick();
+      case 'createMarquee': return this.onCreateMarqueeClick();
+      case 'editMarquee': return this.onEditMarqueeClick();
+      case 'deleteMarquee': return this.onDeleteMarqueeClick();
+      case 'selectImage': return this.onSelectImageForFragmentClick();
+      case 'clearImage': return this.onClearImageForFragmentClick();
+      case 'setImageLink': return this.onSetImageLinkClick(command.url);
+      case 'clearImageLink': return this.onClearImageLinkClick();
+      case 'showOnSourcePage': return this.onShowOnSourcePageClick();
     }
   }
 
@@ -846,6 +1042,33 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /** 0085-FEAT: ‹ — the previous fragment in date order, on whichever page and diary it is. */
+  onPreviousFragmentPressed(): void {
+    this.goToFragment(this.previousFragment);
+  }
+
+  /** 0085-FEAT: › — the next fragment in date order. */
+  onNextFragmentPressed(): void {
+    this.goToFragment(this.nextFragment);
+  }
+
+  private goToFragment(target: AdjacentFragment | null): void {
+    if (!target) return;
+    console.log(`FragmentComponent.goToFragment: diaryId: ${target.diaryId}, pageId: ${target.pageId}, fragmentId: ${target.id}`);
+    void this.router.navigate(['/diary', target.diaryId, target.pageId, target.id]);
+  }
+
+  private adjacentFragment$(id: number, direction: 'previous' | 'next'): Observable<AdjacentFragment | null> {
+    if (typeof this.rpcService?.getAdjacentFragment$ !== 'function') return of(null);
+    return this.rpcService.getAdjacentFragment$(id, direction).pipe(
+      take(1),
+      catchError(err => {
+        console.warn(`FragmentComponent: ${direction} fragment of ${id} unavailable`, err);
+        return of(null);
+      })
+    );
+  }
+
   onUpPressed() {
     const diaryId = +this.route.snapshot.paramMap.get('diaryId')!;
     console.log('FragmentComponent: Up pressed');
@@ -894,23 +1117,46 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   // GoldenLayout helpers
   // ---------------------------------------------------------------------------
 
-  // Generic bindComponent: strongly typed and reusable
+  // Host a panel in a Golden Layout container. The panel is created once per type and
+  // re-hosted when the arrangement is reloaded (0085-FEAT Step 3).
   private bindComponent<T>(container: any, component: any): void {
-    const componentRef: ComponentRef<T> = createComponent<T>(component, {
-      environmentInjector: this.environmentInjector,
-    });
+    const key = String(container.componentType);
+    let componentRef = this.panels.get(key) as ComponentRef<T> | undefined;
+    if (componentRef) {
+      console.log(`GoldenLayout: re-hosting Angular component ${key}`);
+    } else {
+      // The element injector gives the panels this page's providers (FragmentActionsService,
+      // ImageFragmentActionStateService), as if they were in its template.
+      componentRef = createComponent<T>(component, {
+        environmentInjector: this.environmentInjector,
+        elementInjector: this.injector,
+      });
+      this.appRef.attachView(componentRef.hostView);
+      this.panels.set(key, componentRef);
+    }
+    const ref = componentRef;
 
     // Store for later cleanup:
-    container.componentRef = componentRef;
+    container.componentRef = ref;
+    container.element!.append(ref.location.nativeElement);
 
-    this.appRef.attachView(componentRef.hostView);
-    container.element!.append(componentRef.location.nativeElement);
-
-    // Hook up destroy
     container.on('destroy', () => {
-      console.log('GoldenLayout: destroying Angular component');
-      this.appRef.detachView(componentRef.hostView);
-      componentRef.destroy();
+      if (this.panels.get(key) !== ref) return;
+      if (this.rearranging) {
+        // The next arrangement hosts the same instance; only detach its element.
+        (ref.location.nativeElement as HTMLElement).remove();
+        return;
+      }
+      this.destroyPanel(key);
     });
+  }
+
+  private destroyPanel(key: string): void {
+    const ref = this.panels.get(key);
+    if (!ref) return;
+    console.log(`GoldenLayout: destroying Angular component ${key}`);
+    this.panels.delete(key);
+    this.appRef.detachView(ref.hostView);
+    ref.destroy();
   }
 }

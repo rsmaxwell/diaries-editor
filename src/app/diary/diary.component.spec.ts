@@ -68,6 +68,26 @@ describe('DiaryComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('shows previous diary, home and next diary in the top bar pill, as the Reader (0085)', () => {
+    (TestBed.inject(ModelContext) as any).getDiaries$ = () => of([
+      new Diary(9, 0, 3000, 'Later diary'),
+      new Diary(7, 0, 1000, 'Travel diary'),
+      new Diary(5, 0, 500, 'Earlier diary')
+    ]);
+    fixture.detectChanges();
+
+    const nav = fixture.nativeElement.querySelector('app-topbar nav.editor-nav') as HTMLElement;
+    expect(Array.from(nav.children).map(c => c.getAttribute('aria-label') ?? 'gap'))
+      .toEqual(['Previous diary', 'gap', 'Home', 'gap', 'Next diary']);
+
+    (nav.querySelector('[aria-label="Previous diary"]') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/diary', 5]);
+    (nav.querySelector('[aria-label="Next diary"]') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/diary', 9]);
+    (nav.querySelector('[aria-label="Home"]') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/']);
+  });
+
   it('renders the diary heading and pages as reader navigation', () => {
     pages$.next([page(11, 1000, 'A page name long enough to wrap naturally without being clipped')]);
     fixture.detectChanges();

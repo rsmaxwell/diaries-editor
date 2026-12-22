@@ -1,0 +1,41 @@
+@use '../../../styles/tokens' as tokens;
+
+// 0085-FEAT: the Reader's ⋯ menu disc, shared by every Editor top bar.
+:host {
+  display: block;
+  flex: 0 0 auto;
+  margin-left: 10px;
+}
+
+.menu-disc {
+  width: 40px;
+  height: 40px;
+  margin: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: tokens.$diaries-accent;
+  color: tokens.$diaries-surface;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(40, 36, 31, 0.25);
+}
+
+.menu-disc:hover,
+.menu-disc[aria-expanded="true"] {
+  background: tokens.$diaries-accent-dark;
+}
+
+.menu-disc:focus-visible {
+  outline: 3px solid tokens.$diaries-focus;
+  outline-offset: 2px;
+}
+
+.icon--menu {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+  stroke: none;
+}

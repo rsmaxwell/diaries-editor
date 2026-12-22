@@ -844,6 +844,24 @@ describe('TextPanelComponent', () => {
     component.ngOnDestroy();
   });
 
+  it('Refresh is offered with Save and undoes ordinary edits without asking (0085 E4)', async () => {
+    const { component, fragmentLockService } = await editingWithLock();
+    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.showSave).toBeTrue();
+    expect(component.showRefresh).toBeTrue();
+
+    const confirmSpy = spyOn(window, 'confirm');
+    component.refreshFromServer();
+    await settle();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(component.form.get('body')!.value).not.toBe('<p>My draft</p>');
+    expect(component.hasEdits).toBeFalse();
+    expect(component.showSave).toBeFalse();
+    expect(component.showRefresh).toBeFalse();
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalled();
+    component.ngOnDestroy();
+  });
+
   it('Copy puts the draft on the clipboard and reports failure without losing it (0069 E5)', async () => {
     const { component } = await editingWithLock();
     const clipboard = {

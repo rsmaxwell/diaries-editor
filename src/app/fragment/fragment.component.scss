@@ -2,6 +2,7 @@
 @use '../../styles/tokens' as tokens;
 
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -101,5 +102,55 @@
   .layout-container {
     padding: 0.35rem;
   }
+
+  // 0085-FEAT E1: the narrow pager's tab bar - touch-sized tabs; horizontal swipes are handled
+  // by FragmentComponent, so the browser must not take them for scrolling.
+  :host ::ng-deep .lm_header {
+    touch-action: none;
+  }
+
+  :host ::ng-deep .lm_header .lm_tab {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 1rem;
+    font-size: 0.9rem;
+  }
 }
 
+
+// 0085-FEAT: in the pager (narrow and compact) horizontal swipes on a panel change panel,
+// so the browser may only scroll panels vertically. A browser applies touch-action only up to the
+// nearest scrolling element, so it is set on every element in the panels (the Day reader and the
+// Transcription text scroll), not just the panel; the source image keeps its own `none` (pinch).
+// Without this a sideways swipe on the Day reader became the browser's own "back" gesture.
+.layout-container.in-pager ::ng-deep .lm_content,
+.layout-container.in-pager ::ng-deep .lm_content *:not(svg):not(svg *) {
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+}
+
+.panel-dots {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.85);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.panel-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: tokens.$diaries-line;
+}
+
+.panel-dots span.is-current {
+  background: tokens.$diaries-accent;
+}

@@ -3,7 +3,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Diary } from '../model/diary';
 import { Router } from '@angular/router';
 import { MatTableDataSource } from '@angular/material/table';
-import { FullHeaderComponent } from '../headers/fullheader/fullheader.component';
+import { TopbarComponent } from '../headers/topbar/topbar.component';
 import { FullfooterComponent } from '../headers/fullfooter/fullfooter.component';
 import { Subject, takeUntil } from 'rxjs';
 import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -16,7 +16,7 @@ import { alertText } from '../utilities/rpc-reason';
   selector: 'app-diaries',
   standalone: true,
   imports: [
-    FullHeaderComponent,
+    TopbarComponent,
     FullfooterComponent,
     DragDropModule
   ],

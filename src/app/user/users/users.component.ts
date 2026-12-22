@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { Subscription } from 'rxjs';
 import { AlertService } from '../../alerts/alert.service';
 import { FullfooterComponent } from '../../headers/fullfooter/fullfooter.component';
-import { FullHeaderComponent } from '../../headers/fullheader/fullheader.component';
+import { TopbarComponent } from '../../headers/topbar/topbar.component';
 import { UpdateUserRequest, UserSummary } from '../../model/user-admin';
 import { RpcService } from '../../mqtt/rpc.service';
 import { alertText, decodeReason } from '../../utilities/rpc-reason';
@@ -22,7 +22,7 @@ export type AssignableRole = 'READER' | 'EDITOR';
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [FormsModule, MatButtonModule, MatSelectModule, MatFormFieldModule, FullHeaderComponent, FullfooterComponent],
+  imports: [FormsModule, MatButtonModule, MatSelectModule, MatFormFieldModule, TopbarComponent, FullfooterComponent],
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss'
 })

@@ -97,7 +97,7 @@ describe('DayviewComponent', () => {
     const image = editor.querySelector('img') as HTMLImageElement;
 
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
-    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('1830 February 1');
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Monday 1 February 1830');
     expect(editor.querySelector('strong')?.textContent).toBe('emphasis');
     expect(editor.querySelector('li')?.textContent).toBe('A list item');
     expect(getComputedStyle(editor).overflowWrap).toBe('anywhere');

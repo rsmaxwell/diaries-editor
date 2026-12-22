@@ -7,7 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { Subscription } from 'rxjs';
 import { AlertService } from '../../alerts/alert.service';
 import { FullfooterComponent } from '../../headers/fullfooter/fullfooter.component';
-import { FullHeaderComponent } from '../../headers/fullheader/fullheader.component';
+import { TopbarComponent } from '../../headers/topbar/topbar.component';
 import { RpcService } from '../../mqtt/rpc.service';
 import { PasswordStrength } from '../../utilities/passwordStrength';
 import { alertText, decodeReason, describeRpcError } from '../../utilities/rpc-reason';
@@ -31,7 +31,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   selector: 'app-account',
   standalone: true,
   imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatIconModule, MatButtonModule,
-    FullHeaderComponent, FullfooterComponent],
+    TopbarComponent, FullfooterComponent],
   templateUrl: './account.component.html',
   styleUrl: './account.component.scss'
 })

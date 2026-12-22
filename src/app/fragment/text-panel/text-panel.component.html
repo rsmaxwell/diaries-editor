@@ -30,10 +30,14 @@
 
     <!-- 0069: one row of actions, right-justified; each shown only when it applies. -->
     <div class="row-actions">
+      <app-fragment-actions></app-fragment-actions>
       @if (retainedEditConflict) {
         <button class="btn btn-copy" type="button"
           aria-label="Copy my unsaved text" title="Copy my unsaved text"
           (click)="copyDraft()">Copy</button>
+      }
+      <!-- 0085 E4: Refresh also undoes ordinary unsaved edits (it replaced a separate Reset). -->
+      @if (showRefresh) {
         <button class="btn btn-refresh" type="button"
           aria-label="Discard my unsaved text and load the latest saved version"
           title="Discard my unsaved text and load the latest saved version"
@@ -85,6 +89,8 @@
       }
     </div>
   }
+
+  <app-fragment-image-reference></app-fragment-image-reference>
 
   <div class="body">
     <form [formGroup]="form">

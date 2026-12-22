@@ -14,7 +14,6 @@ import { ModelContext } from '../../model/model-context';
 import { RpcService } from '../../mqtt/rpc.service';
 import { PageheaderComponent } from './pageheader.component';
 import { FilesListDialogComponent } from '../../files-list-dialog/files-list-dialog.component';
-import { ImageFragmentActionStateService } from '../../fragment/image-fragment-action-state.service';
 
 describe('PageheaderComponent', () => {
   let component: PageheaderComponent;
@@ -71,100 +70,60 @@ describe('PageheaderComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('preserves all editing action outputs', () => {
-    const createMarquee = spyOn(component.createMarquee, 'emit');
-    const editMarquee = spyOn(component.editMarquee, 'emit');
-    const deleteMarquee = spyOn(component.deleteMarquee, 'emit');
-    const add = spyOn(component.add, 'emit');
-    const addImageFragment = spyOn(component.addImageFragment, 'emit');
-    const deleteFragment = spyOn(component.delete, 'emit');
+  it('keeps the List files output (0085 E5: file actions are in the menu)', () => {
     const listFiles = spyOn(component.listFiles, 'emit');
-
-    component.onCreateMarqueeClick();
-    component.onEditMarqueeClick();
-    component.onDeleteMarqueeClick();
-    component.onAddClick();
-    component.onAddImageFragmentClick();
-    component.onDeleteClick();
     component.onListFilesClick();
-
-    expect(createMarquee).toHaveBeenCalled();
-    expect(editMarquee).toHaveBeenCalled();
-    expect(deleteMarquee).toHaveBeenCalled();
-    expect(add).toHaveBeenCalled();
-    expect(addImageFragment).toHaveBeenCalled();
-    expect(deleteFragment).toHaveBeenCalled();
     expect(listFiles).toHaveBeenCalled();
   });
 
-  it('gives every toolbar action an accessible name and title', () => {
+  it('shows the menu button and the page navigation pill; page actions are on the panels (0085)', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-
-    expect(buttons.length).toBe(9);
-    expect(buttons.every(button => Boolean(button.getAttribute('aria-label')))).toBeTrue();
-    expect(buttons.every(button => Boolean(button.getAttribute('title')))).toBeTrue();
+    expect(buttons.map(b => b.getAttribute('aria-label')))
+      .toEqual(['Previous page', 'Previous fragment', 'Up to diary', 'Next fragment', 'Next page', 'Open page menu']);
+    expect(buttons.every(b => !!b.getAttribute('title'))).toBeTrue();
+    expect(fixture.nativeElement.querySelector('nav.editor-nav[aria-label="Page navigation"]')).not.toBeNull();
   });
 
-  it('allows IMAGE marquee creation but not edit/delete without a linked region', async () => {
-    selectedFragment$.next({
-      id: 33, pageId: 22, type: 'IMAGE', marqueeId: null,
-      year: 1830, month: 2, day: 3, sequence: 1000
-    });
-    selectedMarquee$.next(null);
-    await fixture.whenStable();
-    fixture.detectChanges();
+  it('emits previous/next page, previous/next fragment and up (0085)', () => {
+    const back = spyOn(component.back, 'emit');
+    const previousFragment = spyOn(component.previousFragment, 'emit');
+    const up = spyOn(component.up, 'emit');
+    const nextFragment = spyOn(component.nextFragment, 'emit');
+    const forward = spyOn(component.forward, 'emit');
+    const nav = fixture.nativeElement.querySelector('nav.editor-nav') as HTMLElement;
+    const click = (label: string) => (nav.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement).click();
 
-    const controls = Array.from(
-      fixture.nativeElement.querySelectorAll(
-        '[aria-label="Add marquee to selected fragment"], ' +
-        '[aria-label="Move or resize selected marquee"], ' +
-        '[aria-label="Delete marquee from selected fragment"]'
-      )
-    ) as HTMLButtonElement[];
-    expect(controls).toHaveSize(3);
-    expect(controls[0].disabled).toBeFalse();
-    expect(controls[1].disabled).toBeTrue();
-    expect(controls[2].disabled).toBeTrue();
+    click('Previous page');
+    click('Previous fragment');
+    click('Up to diary');
+    click('Next fragment');
+    click('Next page');
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(previousFragment).toHaveBeenCalledTimes(1);
+    expect(up).toHaveBeenCalledTimes(1);
+    expect(nextFragment).toHaveBeenCalledTimes(1);
+    expect(forward).toHaveBeenCalledTimes(1);
   });
 
-
-  it('enables Add Image Fragment only when diary/page/day context is authoritative', async () => {
-    await fixture.whenStable();
+  it('leaves a gap where there is nowhere to go, so the other buttons keep their places (0085)', () => {
+    fixture.componentRef.setInput('hasPreviousPage', false);
+    fixture.componentRef.setInput('hasNextFragment', false);
     fixture.detectChanges();
+    const nav = fixture.nativeElement.querySelector('nav.editor-nav') as HTMLElement;
 
-    const button = fixture.nativeElement.querySelector('[aria-label="Add Image Fragment"]') as HTMLButtonElement;
-    expect(button).not.toBeNull();
-    expect(button.disabled).toBeFalse();
-
-    selectedPage$.next({ id: 23, diaryId: 11 });
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(button.disabled).toBeTrue();
-
-    selectedPage$.next({ id: 22, diaryId: 11 });
-    selectedFragment$.next(null);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(button.disabled).toBeTrue();
+    expect(Array.from(nav.children).map(c => c.getAttribute('aria-label') ?? 'gap'))
+      .toEqual(['gap', 'Previous fragment', 'Up to diary', 'gap', 'Next page']);
   });
 
-
-  it('marks Add Image Fragment busy and disables it while its workflow is active', async () => {
-    const actionState = TestBed.inject(ImageFragmentActionStateService);
-    const button = fixture.nativeElement.querySelector('[aria-label="Add Image Fragment"]') as HTMLButtonElement;
-
-    expect(actionState.tryBeginAddImageFragment()).toBeTrue();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(button.disabled).toBeTrue();
-    expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.title).toContain('Adding Image Fragment');
-
-    actionState.endAddImageFragment();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(button.getAttribute('aria-busy')).toBeNull();
+  it('offers Upload image and Files in the menu (0085 E5)', async () => {
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const menu = await loader.getHarness(MatMenuHarness);
+    await menu.open();
+    const items = await menu.getItems();
+    const texts = await Promise.all(items.map(item => item.getText()));
+    expect(texts.some(t => /Upload image/.test(t))).toBeTrue();
+    expect(texts.some(t => /Files/.test(t))).toBeTrue();
   });
 
   it('uploads to the original diary folder and opens it after success, preserving fragment selection', () => {
@@ -208,13 +167,27 @@ describe('PageheaderComponent', () => {
     const create = spyOn(document, 'createElement').and.callThrough();
     const warning = spyOn(TestBed.inject(AlertService), 'warning');
 
-    expect(fixture.nativeElement.querySelector('[aria-label="Upload file"]').disabled).toBeTrue();
     component.onUploadClick();
 
     expect(create).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
     expect(warning).toHaveBeenCalled();
   });
+  it('puts the page menu on the right as a disc and opens About from it (0085)', async () => {
+    const last = fixture.nativeElement.querySelector('.shell-inner')!.lastElementChild as HTMLElement;
+    expect(last.tagName.toLowerCase()).toBe('app-menu-disc');
+    expect(last.querySelector('button.menu-disc')).not.toBeNull();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const menu = await loader.getHarness(MatMenuHarness);
+    await menu.open();
+    await menu.clickItem({ text: /About/ });
+    const dialog = TestBed.inject(Dialog);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    const [, options] = (dialog.open as jasmine.Spy).calls.mostRecent().args;
+    expect(options.data.diaryName).toBe('diary-1830');
+  });
+
   it('offers Sign out in the menu and delegates to the shared action', async () => {
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const menu = await loader.getHarness(MatMenuHarness);

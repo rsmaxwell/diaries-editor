@@ -1,4 +1,5 @@
 import { catchError, defer, finalize, forkJoin, from, map, Observable, Subscriber, switchMap, tap, throwError } from "rxjs";
+import { AdjacentFragment, AdjacentFragmentReply } from "../model/adjacent-fragment";
 import { MqttService } from "./mqtt.service";
 import { Buffer } from 'buffer';
 import mqtt, { IClientPublishOptions, IPublishPacket } from "mqtt";
@@ -495,6 +496,19 @@ export class RpcService {
                 { function: 'listUsers', args: {} },
                 ReplyHandler.getBufferAsObject as (buffer: Buffer) => UserSummary[]
             ))
+        );
+    }
+
+    /** 0085-FEAT: the previous or next dated fragment in date order (Responder getAdjacentFragment). */
+    getAdjacentFragment$(id: number, direction: 'previous' | 'next'): Observable<AdjacentFragment | null> {
+        return from(this.mqtt.getConnection()).pipe(
+            switchMap(client => this.authorisedRpcRequest<AdjacentFragmentReply>(
+                client,
+                Constants.replyTopic(this.mqtt.getClientId()),
+                { function: 'getAdjacentFragment', args: { id, direction } },
+                ReplyHandler.getBufferAsObject as (buffer: Buffer) => AdjacentFragmentReply
+            )),
+            map(reply => reply?.fragment ?? null)
         );
     }
 

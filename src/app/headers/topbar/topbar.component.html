@@ -1,0 +1,14 @@
+<mat-toolbar class="header">
+  <div class="shell-inner">
+    @if (shownTitle) {
+      <span class="shell-title">{{ shownTitle }}</span>
+    }
+    @if (navButtons) {
+      <app-nav-pill [ariaLabel]="navLabel" [buttons]="navButtons"></app-nav-pill>
+    }
+    @if (showMenu) {
+      <app-menu-disc [ariaLabel]="menuLabel" [items]="menuItems" [about]="about"
+        (opened)="onMenuOpened()" (closed)="onMenuClosed()"></app-menu-disc>
+    }
+  </div>
+</mat-toolbar>

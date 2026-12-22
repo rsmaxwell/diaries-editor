@@ -3,7 +3,7 @@ import { Diary } from '../model/diary';
 import { AnnualEditorComponent } from './annual-editor/annual-editor.component';
 
 import { ActivatedRoute, Router } from '@angular/router';
-import { FullHeaderComponent } from "../headers/fullheader/fullheader.component";
+import { TopbarComponent } from '../headers/topbar/topbar.component';
 import { MatTableDataSource } from '@angular/material/table';
 import { FullfooterComponent } from "../headers/fullfooter/fullfooter.component";
 import { map, Subject, takeUntil } from 'rxjs';
@@ -13,6 +13,7 @@ import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-
 import { RpcService } from '../mqtt/rpc.service';
 import { ModelContext } from '../model/model-context';
 import { alertText } from '../utilities/rpc-reason';
+import { NavPillButton } from '../headers/nav-pill/nav-pill.component';
 
 
 
@@ -20,7 +21,7 @@ import { alertText } from '../utilities/rpc-reason';
   selector: 'app-diary',
   standalone: true,
   imports: [
-    FullHeaderComponent,
+    TopbarComponent,
     FullfooterComponent,
     DragDropModule,
     AnnualEditorComponent
@@ -35,6 +36,33 @@ export class DiaryComponent implements OnInit, OnDestroy {
   diaryId: number | undefined;
   diary: Diary | undefined;
   private destroy$ = new Subject<void>();
+
+  /** 0085-FEAT: all diaries in their list order, for « previous / » next diary. */
+  private diaries: Diary[] = [];
+  /** « previous diary, (gap), ⌂ home, (gap), » next diary — as the Reader's pill. */
+  navButtons: (NavPillButton | null)[] = this.buildNavButtons();
+
+  private neighbour(step: -1 | 1): Diary | null {
+    const i = this.diaries.findIndex(d => d.id === (this.diary?.id ?? this.diaryId));
+    if (i < 0) return null;
+    return this.diaries[i + step] ?? null;
+  }
+
+  private buildNavButtons(): (NavPillButton | null)[] {
+    const previous = this.neighbour(-1);
+    const next = this.neighbour(1);
+    return [
+      previous ? { label: 'Previous diary', title: previous.name, icon: 'double-left', action: () => this.goToDiary(previous) } : null,
+      null,
+      { label: 'Home', icon: 'home', action: () => void this.router.navigate(['/']) },
+      null,
+      next ? { label: 'Next diary', title: next.name, icon: 'double-right', action: () => this.goToDiary(next) } : null
+    ];
+  }
+
+  private goToDiary(diary: Diary): void {
+    void this.router.navigate(['/diary', diary.id]);
+  }
 
   constructor(
     private rpcService: RpcService,
@@ -59,7 +87,9 @@ export class DiaryComponent implements OnInit, OnDestroy {
         console.log(`DiaryComponent.ngOnInit: Route changed: diaryId: ${diaryId}`);
 
         if (diaryId) {
+          this.diaryId = diaryId;
           this.modelContext.setDiaryId(diaryId);
+          this.navButtons = this.buildNavButtons();
         }
       })
 
@@ -69,7 +99,18 @@ export class DiaryComponent implements OnInit, OnDestroy {
       .subscribe(diary => {
         console.log(`DiaryComponent.ngOnInit: diary.id: ${diary.id}`);
         this.diary = diary;
+        this.navButtons = this.buildNavButtons();
       });
+
+    // 0085-FEAT: the diary list, for previous/next diary (same order as the Diaries page).
+    if (typeof this.modelContext.getDiaries$ === 'function') {
+      this.modelContext.getDiaries$()
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(diaries => {
+          this.diaries = (diaries ?? []).slice().sort((a, b) => a.sequence - b.sequence || a.id - b.id);
+          this.navButtons = this.buildNavButtons();
+        });
+    }
 
     // Begin fetching pages immediately
     this.modelContext.pages$

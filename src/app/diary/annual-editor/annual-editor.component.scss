@@ -1,7 +1,8 @@
 @use '../../../styles/tokens' as tokens;
 
 :host { display: block; min-width: 0; color: tokens.$diaries-ink; }
-.annual-editor { max-width: 100%; padding: 1rem; }
+.annual-editor { max-width: 100%; padding: 0 1rem 1rem; }
+.annual-editor > h2 { margin: 0 0 0.4rem; }
 .annual-editor > div { margin-block: 0.65rem; }
 .annual-editor label { display: inline-block; margin: 0.4rem 0.65rem 0.4rem 0; }
 .annual-editor input, .annual-editor select { max-width: 100%; }

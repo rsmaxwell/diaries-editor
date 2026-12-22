@@ -1,13 +1,9 @@
 <div class="page">
-  <app-fullheader [title]="title"></app-fullheader>
+  <app-topbar [title]="title" menuLabel="Open application menu"></app-topbar>
 
-  <main class="reader-main" aria-labelledby="diaries-heading">
+  <!-- 0085-FEAT: no "Your collection / Diaries / Choose a diary…" heading; the list speaks for itself. -->
+  <main class="reader-main" aria-label="Diaries">
     <div class="reader-shell">
-      <header class="reader-heading">
-        <p class="eyebrow">Your collection</p>
-        <h1 id="diaries-heading">Diaries</h1>
-        <p class="supporting-text">Choose a diary to browse its pages, or use the drag handles to change the reading order.</p>
-      </header>
 
       @if (dataSource.data.length > 0) {
         <ol class="reader-list" aria-label="Diaries" cdkDropList

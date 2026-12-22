@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { PlainfooterComponent } from "../../headers/plainfooter/plainfooter.component";
-import { PlainheaderComponent } from "../../headers/plainheader/plainheader.component";
+import { TopbarComponent } from '../../headers/topbar/topbar.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService } from '../../alerts/alert.service';
 import { Signin, SigninReply, SigninRequest } from '../../model/signin';
@@ -35,7 +35,7 @@ import { navigateAfterSignin } from '../../utilities/return-url';
     MatIconModule,
     MatButtonModule,
     PlainfooterComponent,
-    PlainheaderComponent
+    TopbarComponent
 ],
   templateUrl: './signin.component.html',
   styleUrl: './signin.component.scss'

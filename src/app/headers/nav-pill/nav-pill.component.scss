@@ -1,0 +1,59 @@
+@use '../../../styles/tokens' as tokens;
+
+// 0085-FEAT: the Reader's .reader-nav pill.
+:host {
+  display: block;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.editor-nav {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 22px;
+  background: tokens.$diaries-selected;
+}
+
+.nav-gap {
+  width: 38px;
+  height: 40px;
+}
+
+button {
+  width: 38px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: tokens.$diaries-accent-dark;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #e6d3ae;
+}
+
+button:active {
+  background: tokens.$diaries-accent;
+  color: tokens.$diaries-surface;
+}
+
+button:focus-visible {
+  outline: 3px solid tokens.$diaries-focus;
+  outline-offset: 1px;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

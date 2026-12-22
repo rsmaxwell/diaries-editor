@@ -1,8 +1,8 @@
 <header class="source-heading">
   <h2>{{ sourceName }}</h2>
+  <app-source-actions></app-source-actions>
   <div class="viewer-controls" role="group" aria-label="Source image view controls">
-    <button type="button" (click)="zoomOut()" [disabled]="!imageURL" aria-label="Zoom out" title="Zoom out">−</button>
-    <button type="button" (click)="zoomIn()" [disabled]="!imageURL" aria-label="Zoom in" title="Zoom in">+</button>
+    <!-- 0085-FEAT: no zoom buttons — wheel/trackpad on a PC, pinch on a touch screen. -->
     <button type="button" (click)="fitPage('button')" [disabled]="!imageURL">Fit page</button>
     <button type="button" (click)="fitSelection()" [disabled]="!imageURL || !displayedMarquee">Fit selection</button>
     <button
@@ -46,13 +46,15 @@
     <defs>
       <mask id="editor-selection-mask" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
         <rect x="0" y="0" [attr.width]="width" [attr.height]="height" fill="white" />
+        <!-- 0085-FEAT: Show all — the other marquees are lit but subdued (half the dimming), drawn
+             first so the selected marquee, fully lit, wins where they overlap. -->
+        @for (other of visibleOtherMarquees; track other.id) {
+          <rect class="mask-other" [attr.x]="other.rectangle.x" [attr.y]="other.rectangle.y"
+            [attr.width]="other.rectangle.width" [attr.height]="other.rectangle.height" fill="#808080" />
+        }
         @if (displayedMarquee; as selected) {
           <rect [attr.x]="selected.rectangle.x" [attr.y]="selected.rectangle.y"
             [attr.width]="selected.rectangle.width" [attr.height]="selected.rectangle.height" fill="black" />
-        }
-        @for (other of visibleOtherMarquees; track other.id) {
-          <rect [attr.x]="other.rectangle.x" [attr.y]="other.rectangle.y"
-            [attr.width]="other.rectangle.width" [attr.height]="other.rectangle.height" fill="black" />
         }
       </mask>
     </defs>

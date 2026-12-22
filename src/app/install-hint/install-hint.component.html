@@ -1,0 +1,18 @@
+<!-- 0085-FEAT: "Add to Home Screen" hint (Safari on iPhone/iPad, Chrome on Android). -->
+@if (visible && platform) {
+  <aside class="install-hint" aria-label="Install the Diaries Editor">
+    <img class="install-hint__icon" src="assets/app-icons/apple-touch-icon.png" alt="" width="44" height="44">
+    @if (platform === 'ios') {
+      <p class="install-hint__text"><strong>Use the Editor full-screen.</strong>
+        Tap <span class="install-hint__key">⋯</span> beside the address bar (or the Share button),
+        then <strong>Share</strong> › <strong>Add to Home Screen</strong>, and open the Editor from the new icon.</p>
+    } @else {
+      <p class="install-hint__text"><strong>Use the Editor full-screen.</strong>
+        Tap <span class="install-hint__key">⋮</span> beside the address bar, then <strong>Install app</strong>
+        (or <strong>Add to Home screen</strong>), and open the Editor from the new icon.</p>
+    }
+    <button type="button" class="install-hint__close" (click)="dismiss()" aria-label="Dismiss">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </aside>
+}

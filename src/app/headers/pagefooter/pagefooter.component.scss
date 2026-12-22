@@ -1,47 +1,35 @@
+@use '../../../styles/tokens' as tokens;
 
-@use '../../../styles/shell' as shell;
-
+// 0085-FEAT: an overlay alert bar at the bottom of the page; it takes no space when hidden.
 :host {
   display: block;
-  flex: 0 0 auto;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  pointer-events: none;
 }
 
-.footer {
-  @include shell.toolbar(footer);
-}
-
-.shell-inner {
-  @include shell.inner;
-  flex-wrap: wrap;
-}
-
-.footer-navigation {
+.alert-bar {
   display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.1rem;
-}
-
-.shell-action {
-  @include shell.icon-button;
-}
-
-.footer-alerts {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  flex: 1 1 16rem;
-  min-width: 0;
+  padding: 0.45rem clamp(0.75rem, 3vw, 2rem) calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  background: tokens.$diaries-surface;
+  border-top: 1px solid tokens.$diaries-line;
+  box-shadow: 0 -4px 16px rgba(40, 36, 31, 0.12);
+  font-family: tokens.$diaries-font-ui;
+  transform: translateY(110%);
+  transition: transform 0.2s ease;
 }
 
-app-version-info {
-  flex: 0 0 auto;
-  margin-left: auto;
+.alert-bar.is-visible {
+  transform: none;
+  pointer-events: auto;
 }
 
-@media (max-width: 44rem) {
-  .footer-alerts {
-    order: 3;
-    flex-basis: 100%;
+@media (prefers-reduced-motion: reduce) {
+  .alert-bar {
+    transition: none;
   }
 }
