@@ -1,6 +1,5 @@
 import { EditorSignOutService } from '../../user/signout/editor-sign-out.service';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ModelContext } from '../../model/model-context';
 import { EditLockInfo, Fragment } from '../../model/fragment';
 import { auditTime, combineLatest, distinctUntilChanged, firstValueFrom, from, Subject, take, takeUntil, throwIfEmpty } from 'rxjs';
@@ -39,7 +38,6 @@ export interface FragmentDraft {
   selector: 'app-text-panel',
   standalone: true,
   imports: [
-    CommonModule,
     QuillModule,
     ReactiveFormsModule,
     FormsModule,
@@ -49,7 +47,7 @@ export interface FragmentDraft {
     MatNativeDateModule,
     FragmentActionsComponent,
     FragmentImageReferenceComponent
-  ],
+],
   templateUrl: './text-panel.component.html',
   styleUrls: ['./text-panel.component.scss']
 })

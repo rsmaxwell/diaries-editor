@@ -1,117 +1,111 @@
-<section
-  class="text-panel-container"
-  *ngIf="fragment; else noFragment"
-  [class.is-locked-by-me]="isLockedByMe"
-  [class.is-locked-by-other]="isLockedByOther">
-  <header class="editor-header">
-    <div class="heading-group">
-      <div class="title-row">
-        <button
-          class="date-button"
-          type="button"
-          [class.is-invalid]="!isDateValid"
-          [disabled]="signOutFrozen || isLockedByOther"
-          [attr.aria-label]="'Edit fragment date, currently ' + formattedDate"
-          (click)="editDate()">
-          {{ formattedDate }}
-        </button>
-        <span class="fragment-id">Fragment {{ fragment.id }}</span>
-      </div>
-      @if (!isDateValid) {
-        <p class="date-warning" role="alert">This fragment needs a valid date.</p>
-      }
-    </div>
-
-    <!-- The picker stays visually hidden while the readable date button opens it. -->
-    <mat-form-field class="hidden-date-field">
-      <input matInput [matDatepicker]="picker" [value]="date" (dateChange)="onDateSelected($event)">
-      <mat-datepicker #picker (closed)="onDatePickerClosed()"></mat-datepicker>
-    </mat-form-field>
-
-    <!-- 0069: one row of actions, right-justified; each shown only when it applies. -->
-    <div class="row-actions">
-      <app-fragment-actions></app-fragment-actions>
-      @if (retainedEditConflict) {
-        <button class="btn btn-copy" type="button"
-          aria-label="Copy my unsaved text" title="Copy my unsaved text"
-          (click)="copyDraft()">Copy</button>
-      }
-      <!-- 0085 E4: Refresh also undoes ordinary unsaved edits (it replaced a separate Reset). -->
-      @if (showRefresh) {
-        <button class="btn btn-refresh" type="button"
-          aria-label="Discard my unsaved text and load the latest saved version"
-          title="Discard my unsaved text and load the latest saved version"
-          [disabled]="signOutFrozen || saveInFlight"
-          (click)="refreshFromServer()">Refresh</button>
-      }
-      @if (showSave) {
-        <button
-          class="btn save-button"
-          type="button"
-          title="Save the transcription"
-          [disabled]="signOutFrozen || saveInFlight || (!isLockedByMe && !lockExpired) || isLockTransitioning"
-          [attr.aria-busy]="saveInFlight"
-          (click)="onSave()">
-          {{ saveInFlight ? 'Saving…' : 'Save' }}
-        </button>
-      }
-    </div>
-  </header>
-
-  <!-- 0069: second row: status and information, shown only when there is something to say. -->
-  @if (isLockedByOther || lockExpired || retainedEditConflict || saveError || saveInFlight || (draftRestored && hasEdits)) {
-    <div class="status-row">
-      @if (isLockedByOther) {
-        <p class="panel-status status-info lock-notice" role="status">
-          Read only — locked by {{ lockOwnerDisplay }}.
-        </p>
-      }
-      @if (draftRestored && hasEdits && !retainedEditConflict) {
-        <p class="panel-status status-info draft-notice" role="status">
-          Your unsaved changes from earlier in this tab were restored. Save them, or Refresh to discard them.
-        </p>
-      }
-      @if (lockExpired && !draftRestored) {
-        <p class="panel-status status-info lock-notice" role="status">
-          Your lock on this fragment expired while you were away. Your text is kept; continue typing or press Save.
-        </p>
-      }
-      @if (retainedEditConflict) {
-        <div class="panel-status status-severe save-error conflict-notice" role="alert">
-          <p>This fragment changed on the server. Your text is kept but cannot be saved. Copy your text, Refresh to load the latest version, then paste and merge your changes and save.</p>
-          @if (conflictActionMessage) {
-            <p role="status" aria-live="polite">{{ conflictActionMessage }}</p>
-          }
+@if (fragment) {
+  <section
+    class="text-panel-container"
+    [class.is-locked-by-me]="isLockedByMe"
+    [class.is-locked-by-other]="isLockedByOther">
+    <header class="editor-header">
+      <div class="heading-group">
+        <div class="title-row">
+          <button
+            class="date-button"
+            type="button"
+            [class.is-invalid]="!isDateValid"
+            [disabled]="signOutFrozen || isLockedByOther"
+            [attr.aria-label]="'Edit fragment date, currently ' + formattedDate"
+            (click)="editDate()">
+            {{ formattedDate }}
+          </button>
+          <span class="fragment-id">Fragment {{ fragment.id }}</span>
         </div>
-      }
-      @if (saveError) {
-        <p class="panel-status status-severe save-error" role="alert">{{ saveError }}</p>
-      }
-      @if (saveInFlight) {
-        <p class="panel-status status-info save-status" role="status" aria-live="polite">
-          Saving transcription…
-        </p>
-      }
+        @if (!isDateValid) {
+          <p class="date-warning" role="alert">This fragment needs a valid date.</p>
+        }
+      </div>
+      <!-- The picker stays visually hidden while the readable date button opens it. -->
+      <mat-form-field class="hidden-date-field">
+        <input matInput [matDatepicker]="picker" [value]="date" (dateChange)="onDateSelected($event)">
+        <mat-datepicker #picker (closed)="onDatePickerClosed()"></mat-datepicker>
+      </mat-form-field>
+      <!-- 0069: one row of actions, right-justified; each shown only when it applies. -->
+      <div class="row-actions">
+        <app-fragment-actions></app-fragment-actions>
+        @if (retainedEditConflict) {
+          <button class="btn btn-copy" type="button"
+            aria-label="Copy my unsaved text" title="Copy my unsaved text"
+          (click)="copyDraft()">Copy</button>
+        }
+        <!-- 0085 E4: Refresh also undoes ordinary unsaved edits (it replaced a separate Reset). -->
+        @if (showRefresh) {
+          <button class="btn btn-refresh" type="button"
+            aria-label="Discard my unsaved text and load the latest saved version"
+            title="Discard my unsaved text and load the latest saved version"
+            [disabled]="signOutFrozen || saveInFlight"
+          (click)="refreshFromServer()">Refresh</button>
+        }
+        @if (showSave) {
+          <button
+            class="btn save-button"
+            type="button"
+            title="Save the transcription"
+            [disabled]="signOutFrozen || saveInFlight || (!isLockedByMe && !lockExpired) || isLockTransitioning"
+            [attr.aria-busy]="saveInFlight"
+            (click)="onSave()">
+            {{ saveInFlight ? 'Saving…' : 'Save' }}
+          </button>
+        }
+      </div>
+    </header>
+    <!-- 0069: second row: status and information, shown only when there is something to say. -->
+    @if (isLockedByOther || lockExpired || retainedEditConflict || saveError || saveInFlight || (draftRestored && hasEdits)) {
+      <div class="status-row">
+        @if (isLockedByOther) {
+          <p class="panel-status status-info lock-notice" role="status">
+            Read only — locked by {{ lockOwnerDisplay }}.
+          </p>
+        }
+        @if (draftRestored && hasEdits && !retainedEditConflict) {
+          <p class="panel-status status-info draft-notice" role="status">
+            Your unsaved changes from earlier in this tab were restored. Save them, or Refresh to discard them.
+          </p>
+        }
+        @if (lockExpired && !draftRestored) {
+          <p class="panel-status status-info lock-notice" role="status">
+            Your lock on this fragment expired while you were away. Your text is kept; continue typing or press Save.
+          </p>
+        }
+        @if (retainedEditConflict) {
+          <div class="panel-status status-severe save-error conflict-notice" role="alert">
+            <p>This fragment changed on the server. Your text is kept but cannot be saved. Copy your text, Refresh to load the latest version, then paste and merge your changes and save.</p>
+            @if (conflictActionMessage) {
+              <p role="status" aria-live="polite">{{ conflictActionMessage }}</p>
+            }
+          </div>
+        }
+        @if (saveError) {
+          <p class="panel-status status-severe save-error" role="alert">{{ saveError }}</p>
+        }
+        @if (saveInFlight) {
+          <p class="panel-status status-info save-status" role="status" aria-live="polite">
+            Saving transcription…
+          </p>
+        }
+      </div>
+    }
+    <app-fragment-image-reference></app-fragment-image-reference>
+    <div class="body">
+      <form [formGroup]="form">
+        <quill-editor
+          formControlName="body"
+          [modules]="editorModules"
+          placeholder="Write something…"
+          (onEditorCreated)="onEditorCreated($event)">
+        </quill-editor>
+      </form>
     </div>
-  }
-
-  <app-fragment-image-reference></app-fragment-image-reference>
-
-  <div class="body">
-    <form [formGroup]="form">
-      <quill-editor
-        formControlName="body"
-        [modules]="editorModules"
-        placeholder="Write something…"
-        (onEditorCreated)="onEditorCreated($event)">
-      </quill-editor>
-    </form>
-  </div>
-</section>
-
-<ng-template #noFragment>
+  </section>
+} @else {
   <section class="empty-state" aria-labelledby="empty-fragment-title">
     <h2 id="empty-fragment-title">Choose a passage to begin</h2>
     <p>Select a marquee on the source page to read or edit its transcription.</p>
   </section>
-</ng-template>
+}

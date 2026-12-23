@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { QuillModule } from 'ngx-quill';
@@ -36,7 +35,7 @@ export interface AnnualDraft {
 @Component({
   selector: 'app-annual-editor',
   standalone: true,
-  imports: [CommonModule, FormsModule, QuillModule, DragDropModule, AnnualQuillPreviewDirective],
+  imports: [FormsModule, QuillModule, DragDropModule, AnnualQuillPreviewDirective],
   templateUrl: './annual-editor.component.html',
   styleUrls: ['./annual-editor.component.scss']
 })

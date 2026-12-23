@@ -45,12 +45,20 @@ const PANEL_ACTION_STYLES = `
   @media (pointer: coarse) { button { min-width: 44px; min-height: 44px; } }
 `;
 
+/*
+ * 0096-CHG: each component below prefixes the shared styles with a comment naming its selector.
+ * @angular/build 21.2.14 and later keys inline component styles by file name and content hash; two components
+ * in this file with identical inline styles share a key, and `ng build` then never exits (a lingering esbuild
+ * service process; angular/angular-cli#33497). The label makes the content, and so the key, distinct.
+ * The CSS is otherwise identical.
+ */
+
 /** Source page panel: add a fragment (with a default marquee) and the marquee actions. */
 @Component({
   selector: 'app-source-actions',
   standalone: true,
   imports: [AsyncPipe, MatButtonModule, MatIconModule],
-  styles: [PANEL_ACTION_STYLES],
+  styles: [`/* app-source-actions */${PANEL_ACTION_STYLES}`],
   template: `
     <span class="panel-actions" role="group" aria-label="Source page actions">
       <button mat-icon-button type="button"
@@ -131,7 +139,7 @@ export class SourceActionsComponent {
   selector: 'app-fragment-actions',
   standalone: true,
   imports: [AsyncPipe, MatButtonModule, MatIconModule],
-  styles: [PANEL_ACTION_STYLES],
+  styles: [`/* app-fragment-actions */${PANEL_ACTION_STYLES}`],
   template: `
     <span class="panel-actions" role="group" aria-label="Fragment actions">
       <button mat-icon-button type="button"

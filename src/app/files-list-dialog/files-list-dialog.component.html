@@ -22,12 +22,14 @@
         </mat-select-trigger>
 
         <!-- Menu options (keep your icon + label per mode) -->
-        <mat-option *ngFor="let m of modes" [value]="m.value">
-          <span class="option">
-            <mat-icon class="opt-icon" [svgIcon]="m.icon"></mat-icon>
-            <span class="opt-label">{{ m.label }}</span>
-          </span>
-        </mat-option>
+        @for (m of modes; track m) {
+          <mat-option [value]="m.value">
+            <span class="option">
+              <mat-icon class="opt-icon" [svgIcon]="m.icon"></mat-icon>
+              <span class="opt-label">{{ m.label }}</span>
+            </span>
+          </mat-option>
+        }
       </mat-select>
     </div>
 
@@ -35,201 +37,196 @@
 
   <!-- Empty state -->
   @if (deletionError) {
-  <div role="alert" class="operation-message">{{ deletionError }}
-    <button type="button" (click)="refreshDirectory()" [disabled]="loading || deleting">Refresh folder</button>
-  </div>
+    <div role="alert" class="operation-message">{{ deletionError }}
+      <button type="button" (click)="refreshDirectory()" [disabled]="loading || deleting">Refresh folder</button>
+    </div>
   }
   @if (error) { <div role="alert" class="operation-message">{{ error }}</div> }
   @if (deleting) { <div role="status" class="operation-message">Deleting image…</div> }
   @if (isEmpty$ | async) {
-  <div class="empty">No files found.</div>
+    <div class="empty">No files found.</div>
   }
 
   <!-- Loading state -->
   @if (loading) {
-  <div class="loading">Loading…</div>
+    <div class="loading">Loading…</div>
   }
 
   <!-- Scrolling region -->
   @if (items$ | async; as items) {
-  <div class="files-grid">
-    @if (isActive('details')) {
-    <div class="details-header">
-      <div class="details-row">
-        <div class="details-thumb" aria-hidden="true"></div>
-        <div class="col-name">Name</div>
-        <div class="col-size">Size</div>
-        <div class="col-mtime">Modified</div>
-        <div class="col-dtaken">Taken</div>
-      </div>
-    </div>
-    }
-    <!-- Parent directory (if not at root) -->
-    @if (parentSubdir) {
-    <button type="button" class="file-card dir parent" (click)="navigateTo(parentSubdir!)" title="Go up one level">
-      <div class="thumb folder">
-        <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
-        <span class="folder-up">..</span>
-      </div>
-      <div class="file-meta">
-        <div class="file-name">Parent</div>
-        @if (!isActive('list') && !isActive('details')) {
-        <div class="file-sub">
-          {{ parentSubdir }}
-        </div>
-        }
-        @if (isActive('details')) {
-        <div class="file-sub details">Folder</div>
-        }
-      </div>
-    </button>
-    }
-
-    <!-- Folders -->
-    <ng-container *ngFor="let d of items; trackBy: trackByName">
-      @if (d.dir) {
-      @if (isActive('list')) {
-      <!-- LIST mode: tiny icon + name in a horizontally scrolling grid -->
-      <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)">
-        <div class="file-meta list-meta">
-          <div class="list-row">
-            <div class="list-thumb">
-              <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
-            </div>
-            <div class="col-name" [title]="d.name">{{ d.name }}</div>
-          </div>
-        </div>
-      </button>
-      } @else if (isActive('details')) {
-      <!-- Details: whole row is clickable (navigateTo) -->
-      <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)"
-        (keydown.enter)="navigateTo(d.name)" (keydown.space)="$event.preventDefault(); navigateTo(d.name)">
-        <div class="file-meta details-meta">
+    <div class="files-grid">
+      @if (isActive('details')) {
+        <div class="details-header">
           <div class="details-row">
-            <div class="details-thumb">
-              <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
-            </div>
-            <div class="col-name" title="{{ d.name }}">{{ d.name }}</div>
-            <div class="col-size" aria-hidden="true"></div>
-            <div class="col-mtime">{{ d.mtime | date:'yyyy MMM dd' }}</div>
-            <div class="col-dtaken" aria-hidden="true"></div>
+            <div class="details-thumb" aria-hidden="true"></div>
+            <div class="col-name">Name</div>
+            <div class="col-size">Size</div>
+            <div class="col-mtime">Modified</div>
+            <div class="col-dtaken">Taken</div>
           </div>
         </div>
-      </button>
-      } @else {
-      <!-- Other modes: the folder tile -->
-      <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)">
-        <div class="thumb folder">
-          <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
-        </div>
-        <div class="file-meta">
-          <div class="file-name" [title]="d.name">{{ d.name }}</div>
-
-          @if (isActive('details')) {
-          <div class="file-sub details">Folder</div>
-          }
-
-          @else {
-          <div class="file-sub">Folder</div>
-          }
-
-        </div>
-      </button>
       }
+      <!-- Parent directory (if not at root) -->
+      @if (parentSubdir) {
+        <button type="button" class="file-card dir parent" (click)="navigateTo(parentSubdir!)" title="Go up one level">
+          <div class="thumb folder">
+            <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
+            <span class="folder-up">..</span>
+          </div>
+          <div class="file-meta">
+            <div class="file-name">Parent</div>
+            @if (!isActive('list') && !isActive('details')) {
+              <div class="file-sub">
+                {{ parentSubdir }}
+              </div>
+            }
+            @if (isActive('details')) {
+              <div class="file-sub details">Folder</div>
+            }
+          </div>
+        </button>
       }
-    </ng-container>
+
+      <!-- Folders -->
+      @for (d of items; track trackByName($index, d)) {
+        @if (d.dir) {
+          @if (isActive('list')) {
+            <!-- LIST mode: tiny icon + name in a horizontally scrolling grid -->
+            <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)">
+              <div class="file-meta list-meta">
+                <div class="list-row">
+                  <div class="list-thumb">
+                    <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
+                  </div>
+                  <div class="col-name" [title]="d.name">{{ d.name }}</div>
+                </div>
+              </div>
+            </button>
+          } @else if (isActive('details')) {
+            <!-- Details: whole row is clickable (navigateTo) -->
+            <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)"
+              (keydown.enter)="navigateTo(d.name)" (keydown.space)="$event.preventDefault(); navigateTo(d.name)">
+              <div class="file-meta details-meta">
+                <div class="details-row">
+                  <div class="details-thumb">
+                    <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
+                  </div>
+                  <div class="col-name" title="{{ d.name }}">{{ d.name }}</div>
+                  <div class="col-size" aria-hidden="true"></div>
+                  <div class="col-mtime">{{ d.mtime | date:'yyyy MMM dd' }}</div>
+                  <div class="col-dtaken" aria-hidden="true"></div>
+                </div>
+              </div>
+            </button>
+          } @else {
+            <!-- Other modes: the folder tile -->
+            <button type="button" class="file-card dir" title="{{ d.name }}" (click)="navigateTo(d.name)">
+              <div class="thumb folder">
+                <mat-icon class="folder-icon" svgIcon="folder" aria-hidden="true"></mat-icon>
+              </div>
+              <div class="file-meta">
+                <div class="file-name" [title]="d.name">{{ d.name }}</div>
+                @if (isActive('details')) {
+                  <div class="file-sub details">Folder</div>
+                }
+                @else {
+                <div class="file-sub">Folder</div>
+              }
+            </div>
+          </button>
+        }
+      }
+    }
 
     <!-- Files -->
-    <ng-container *ngFor="let f of items; trackBy: trackByName">
+    @for (f of items; track trackByName($index, f)) {
       @if (!f.dir) {
-      <a class="file-card" [class.selection-disabled]="isCatalogueImageSelectionMode && !canSelectFile(f)"
-        [attr.aria-disabled]="isCatalogueImageSelectionMode && !canSelectFile(f) ? 'true' : null"
-        [attr.aria-label]="fileAriaLabel(f)"
-        [attr.tabindex]="isCatalogueImageSelectionMode && !canSelectFile(f) ? -1 : null"
-        [attr.title]="selectionTitle(f)"
-        [attr.href]="isCatalogueImageSelectionMode && !canSelectFile(f) ? null : resolveUrl(f.url ?? undefined)"
-        target="_blank" rel="noopener"
-        (click)="onFileClick(f, $event)"
-        (keydown.space)="onFileSpace(f, $event)"
-        [cdkContextMenuTriggerFor]="imageMenu" [cdkContextMenuDisabled]="deleting || confirmingDeletion || loading || !canRequestImageDeletion(f)">
-
-        @if (isActive('list')) {
-        <!-- Details: single, tiny inline thumb + aligned columns -->
-        <div class="file-meta list-meta">
-          <div class="list-row">
-            <div class="list-thumb">
+        <a class="file-card" [class.selection-disabled]="isCatalogueImageSelectionMode && !canSelectFile(f)"
+          [attr.aria-disabled]="isCatalogueImageSelectionMode && !canSelectFile(f) ? 'true' : null"
+          [attr.aria-label]="fileAriaLabel(f)"
+          [attr.tabindex]="isCatalogueImageSelectionMode && !canSelectFile(f) ? -1 : null"
+          [attr.title]="selectionTitle(f)"
+          [attr.href]="isCatalogueImageSelectionMode && !canSelectFile(f) ? null : resolveUrl(f.url ?? undefined)"
+          target="_blank" rel="noopener"
+          (click)="onFileClick(f, $event)"
+          (keydown.space)="onFileSpace(f, $event)"
+          [cdkContextMenuTriggerFor]="imageMenu" [cdkContextMenuDisabled]="deleting || confirmingDeletion || loading || !canRequestImageDeletion(f)">
+          @if (isActive('list')) {
+            <!-- Details: single, tiny inline thumb + aligned columns -->
+            <div class="file-meta list-meta">
+              <div class="list-row">
+                <div class="list-thumb">
+                  <img class="thumb-img" [src]="resolveUrl(f.url ?? undefined)" alt="{{ f.name }}" loading="lazy" decoding="async" (error)="onImgError($event, f)" />
+                </div>
+                @if (showCatalogueId(f)) {
+                  <div class="col-name" [title]="f.name">
+                    <div class="file-name">{{ f.name }}</div>
+                    <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
+                  </div>
+                } @else {
+                  <div class="col-name" title="{{ f.name }}">{{ f.name }}</div>
+                }
+              </div>
+            </div>
+          } @else if (isActive('details')) {
+            <!-- Details: single, tiny inline thumb + aligned columns -->
+            <div class="file-meta details-meta">
+              <div class="details-row">
+                <div class="details-thumb">
+                  <img class="thumb-img" [src]="resolveUrl(f.url ?? undefined)" alt="{{ f.name }}" loading="lazy" decoding="async" (error)="onImgError($event, f)" />
+                </div>
+                @if (showCatalogueId(f)) {
+                  <div class="col-name" [title]="f.name">
+                    <div class="file-name">{{ f.name }}</div>
+                    <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
+                  </div>
+                } @else {
+                  <div class="col-name" title="{{ f.name }}">{{ f.name }}</div>
+                }
+                <div class="col-size">{{ f.size | number }}</div>
+                <div class="col-mtime">{{ f.mtime | date:'yyyy MMM dd' }}</div>
+                @if (f.dateTaken) {
+                  <div class="col-dtaken">{{ f.dateTaken | date:'yyyy MMM dd' }}</div>
+                } @else {
+                  <div class="col-dtaken" aria-hidden="true"></div>
+                }
+              </div>
+            </div>
+          } @else {
+            <!-- Non-details (tile/list): outer thumb + simple meta -->
+            <div class="thumb">
               <img class="thumb-img" [src]="resolveUrl(f.url ?? undefined)" alt="{{ f.name }}" loading="lazy" decoding="async" (error)="onImgError($event, f)" />
             </div>
-            @if (showCatalogueId(f)) {
-            <div class="col-name" [title]="f.name">
-              <div class="file-name">{{ f.name }}</div>
-              <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
+            <div class="file-meta">
+              <div class="file-name" title="{{ f.name }}">{{ f.name }}</div>
+              @if (showCatalogueId(f)) {
+                <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
+              } @else if (!isCatalogueImageSelectionMode && f.dateTaken) {
+                <div class="file-sub">
+                  {{ f.dateTaken | date:'yyyy MMM dd' }}
+                </div>
+              }
             </div>
-            } @else {
-            <div class="col-name" title="{{ f.name }}">{{ f.name }}</div>
-            }
-          </div>
-        </div>
-        } @else if (isActive('details')) {
-        <!-- Details: single, tiny inline thumb + aligned columns -->
-        <div class="file-meta details-meta">
-          <div class="details-row">
-            <div class="details-thumb">
-              <img class="thumb-img" [src]="resolveUrl(f.url ?? undefined)" alt="{{ f.name }}" loading="lazy" decoding="async" (error)="onImgError($event, f)" />
-            </div>
-            @if (showCatalogueId(f)) {
-            <div class="col-name" [title]="f.name">
-              <div class="file-name">{{ f.name }}</div>
-              <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
-            </div>
-            } @else {
-            <div class="col-name" title="{{ f.name }}">{{ f.name }}</div>
-            }
-            <div class="col-size">{{ f.size | number }}</div>
-            <div class="col-mtime">{{ f.mtime | date:'yyyy MMM dd' }}</div>
-            @if (f.dateTaken) {
-            <div class="col-dtaken">{{ f.dateTaken | date:'yyyy MMM dd' }}</div>
-            } @else {
-            <div class="col-dtaken" aria-hidden="true"></div>
-            }
-          </div>
-        </div>
-        } @else {
-        <!-- Non-details (tile/list): outer thumb + simple meta -->
-        <div class="thumb">
-          <img class="thumb-img" [src]="resolveUrl(f.url ?? undefined)" alt="{{ f.name }}" loading="lazy" decoding="async" (error)="onImgError($event, f)" />
-        </div>
-
-        <div class="file-meta">
-          <div class="file-name" title="{{ f.name }}">{{ f.name }}</div>
-          @if (showCatalogueId(f)) {
-            <div class="file-sub catalogue-image-id">Image ID: {{ f.imageId }}</div>
-          } @else if (!isCatalogueImageSelectionMode && f.dateTaken) {
-          <div class="file-sub">
-            {{ f.dateTaken | date:'yyyy MMM dd' }}
-          </div>
           }
-        </div>
-        }
-      </a>
-      <ng-template #imageMenu>
-        <div cdkMenu class="image-context-menu" [attr.aria-label]="'Actions for ' + f.name">
-          <button type="button" cdkMenuItem (cdkMenuItemTriggered)="requestImageDeletion(f)">Delete image</button>
-        </div>
-      </ng-template>
+        </a>
+        <ng-template #imageMenu>
+          <div cdkMenu class="image-context-menu" [attr.aria-label]="'Actions for ' + f.name">
+            <button type="button" cdkMenuItem (cdkMenuItemTriggered)="requestImageDeletion(f)">Delete image</button>
+          </div>
+        </ng-template>
       }
-    </ng-container>
+    }
   </div>
-  }
+}
 
-  <!-- Footer -->
-  <div class="dialog-footer">
-    <div class="count">
-      {{ fileCount$ | async | i18nPlural: {'=0':'0 files','=1':'1 file','other':'# files'} }}
-    </div>
-    <div class="footer-actions">
-      <button type="button" class="close-button" [disabled]="deleting" (click)="close()">Close</button>
-    </div>
+<!-- Footer -->
+<div class="dialog-footer">
+  <div class="count">
+    {{ fileCount$ | async | i18nPlural: {'=0':'0 files','=1':'1 file','other':'# files'} }}
   </div>
+  <div class="footer-actions">
+    <button type="button" class="close-button" [disabled]="deleting" (click)="close()">Close</button>
+  </div>
+</div>
 
 </div>

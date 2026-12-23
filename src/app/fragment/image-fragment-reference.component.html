@@ -1,95 +1,113 @@
-<section
-  *ngIf="viewModel$ | async as vm"
-  class="image-reference"
-  aria-label="Fragment image reference">
-
-  <div class="preview" aria-live="polite">
-    <ng-container *ngIf="vm.imageUrl && vm.image; else imagePlaceholder">
-      <a *ngIf="vm.safeLinkUrl; else plainImage" [href]="vm.safeLinkUrl"
-         [attr.aria-label]="'Open linked Image ' + vm.imageId + ' destination'">
-        <img [src]="vm.imageUrl" [alt]="vm.image.altText || vm.image.originalFilename || ('Image ' + vm.imageId)" />
-      </a>
-      <ng-template #plainImage>
-        <img [src]="vm.imageUrl" [alt]="vm.image.altText || vm.image.originalFilename || ('Image ' + vm.imageId)" />
-      </ng-template>
-    </ng-container>
-
-    <ng-template #imagePlaceholder>
-      <div class="placeholder" [class.unresolved]="vm.unresolved">
-        <strong *ngIf="vm.unresolved">Image reference unresolved</strong>
-        <strong *ngIf="!vm.unresolved">No Image selected</strong>
-        <span *ngIf="vm.unresolved">Image {{ vm.imageId }} is referenced, but its retained catalogue metadata is unavailable.</span>
-        <span *ngIf="!vm.unresolved">This fragment has no catalogue Image.</span>
-      </div>
-    </ng-template>
-  </div>
-
-  <div class="metadata">
-    <div class="identity">
-      <strong>Fragment {{ vm.fragmentId }}</strong>
-      <span>Image ID: {{ vm.imageId ?? 'none' }}</span>
+@if (viewModel$ | async; as vm) {
+  <section
+    class="image-reference"
+    aria-label="Fragment image reference">
+    <div class="preview" aria-live="polite">
+      @if (vm.imageUrl && vm.image) {
+        @if (vm.safeLinkUrl) {
+          <a [href]="vm.safeLinkUrl"
+            [attr.aria-label]="'Open linked Image ' + vm.imageId + ' destination'">
+            <img [src]="vm.imageUrl" [alt]="vm.image.altText || vm.image.originalFilename || ('Image ' + vm.imageId)" />
+          </a>
+        } @else {
+          <img [src]="vm.imageUrl" [alt]="vm.image.altText || vm.image.originalFilename || ('Image ' + vm.imageId)" />
+        }
+      } @else {
+        <div class="placeholder" [class.unresolved]="vm.unresolved">
+          @if (vm.unresolved) {
+            <strong>Image reference unresolved</strong>
+          }
+          @if (!vm.unresolved) {
+            <strong>No Image selected</strong>
+          }
+          @if (vm.unresolved) {
+            <span>Image {{ vm.imageId }} is referenced, but its retained catalogue metadata is unavailable.</span>
+          }
+          @if (!vm.unresolved) {
+            <span>This fragment has no catalogue Image.</span>
+          }
+        </div>
+      }
     </div>
-
-    <ng-container *ngIf="vm.image as image">
-      <div class="path" title="{{ image.relativePath }}">{{ image.relativePath }}</div>
-      <div *ngIf="image.originalFilename" class="secondary">Original: {{ image.originalFilename }}</div>
-      <div *ngIf="image.caption" class="secondary">Caption: {{ image.caption }}</div>
-      <div *ngIf="image.altText" class="secondary">Alt text: {{ image.altText }}</div>
-    </ng-container>
-
-    <div class="link-editor">
-      <!-- 0093-CHG: the link is the Image's click-through, so it is offered only when there is an Image. -->
-      <ng-container *ngIf="vm.imageId != null">
-      <label for="image-fragment-link-url">Link (opens when the image is clicked; http or https)</label>
-      <input id="image-fragment-link-url" type="url" autocomplete="off" spellcheck="false"
-             [ngModel]="draftImageLinkUrl" (ngModelChange)="onLinkInput($event)"
-             [attr.aria-invalid]="draftImageLinkUrl && !linkDraftValid ? 'true' : null"
-             placeholder="https://example.org/…" [disabled]="vm.mutationInFlight" />
-      <small *ngIf="draftImageLinkUrl && !linkDraftValid" role="alert">
-        Enter a valid absolute http:// or https:// URL, without credentials or spaces.
-      </small>
-      <small *ngIf="vm.savedLinkUrl && !vm.safeLinkUrl" role="status">
-        The stored URL is unsafe and cannot be opened; clear or replace it.
-      </small>
-      </ng-container>
+    <div class="metadata">
+      <div class="identity">
+        <strong>Fragment {{ vm.fragmentId }}</strong>
+        <span>Image ID: {{ vm.imageId ?? 'none' }}</span>
+      </div>
+      @if (vm.image; as image) {
+        <div class="path" title="{{ image.relativePath }}">{{ image.relativePath }}</div>
+        @if (image.originalFilename) {
+          <div class="secondary">Original: {{ image.originalFilename }}</div>
+        }
+        @if (image.caption) {
+          <div class="secondary">Caption: {{ image.caption }}</div>
+        }
+        @if (image.altText) {
+          <div class="secondary">Alt text: {{ image.altText }}</div>
+        }
+      }
+      <div class="link-editor">
+        <!-- 0093-CHG: the link is the Image's click-through, so it is offered only when there is an Image. -->
+        @if (vm.imageId != null) {
+          <label for="image-fragment-link-url">Link (opens when the image is clicked; http or https)</label>
+          <input id="image-fragment-link-url" type="url" autocomplete="off" spellcheck="false"
+            [ngModel]="draftImageLinkUrl" (ngModelChange)="onLinkInput($event)"
+            [attr.aria-invalid]="draftImageLinkUrl && !linkDraftValid ? 'true' : null"
+            placeholder="https://example.org/…" [disabled]="vm.mutationInFlight" />
+          @if (draftImageLinkUrl && !linkDraftValid) {
+            <small role="alert">
+              Enter a valid absolute http:// or https:// URL, without credentials or spaces.
+            </small>
+          }
+          @if (vm.savedLinkUrl && !vm.safeLinkUrl) {
+            <small role="status">
+              The stored URL is unsafe and cannot be opened; clear or replace it.
+            </small>
+          }
+        }
+        <div class="actions">
+          @if (vm.imageId != null) {
+            <button type="button" class="primary" [disabled]="vm.mutationInFlight || !linkDraftValid || !linkDraftChanged"
+            (click)="saveLink()">Save link</button>
+          }
+          @if (vm.imageId != null) {
+            <button type="button" [disabled]="vm.mutationInFlight || !vm.savedLinkUrl"
+            (click)="clearImageLink.emit()">Clear link</button>
+          }
+          <button type="button" (click)="showOnSourcePage.emit()">
+            Show on source page{{ vm.hasMarquee ? ' (highlight selection)' : '' }}
+          </button>
+        </div>
+      </div>
+      <p class="retention-note">
+        Deleting this fragment removes only the fragment. The catalogued Image and file are kept.
+      </p>
       <div class="actions">
-        <button *ngIf="vm.imageId != null" type="button" class="primary" [disabled]="vm.mutationInFlight || !linkDraftValid || !linkDraftChanged"
-                (click)="saveLink()">Save link</button>
-        <button *ngIf="vm.imageId != null" type="button" [disabled]="vm.mutationInFlight || !vm.savedLinkUrl"
-                (click)="clearImageLink.emit()">Clear link</button>
-        <button type="button" (click)="showOnSourcePage.emit()">
-          Show on source page{{ vm.hasMarquee ? ' (highlight selection)' : '' }}
+        <button
+          type="button"
+          class="primary"
+          aria-label="Select or replace the Image for the selected fragment"
+          [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
+          [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Select or replace the catalogued Image for this fragment'"
+          [disabled]="!vm.canSelectOrReplace"
+          (click)="selectImage.emit()">
+          Select/replace Image
         </button>
+        <button
+          type="button"
+          aria-label="Clear the Image from the selected fragment"
+          [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
+          [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Clear the Image reference without deleting the catalogued Image'"
+          [disabled]="!vm.canClear"
+          (click)="clearImage.emit()">
+          Clear Image
+        </button>
+        @if (vm.mutationInFlight) {
+          <span class="visually-hidden" role="status" aria-live="polite">
+            Image reference edit in progress
+          </span>
+        }
       </div>
     </div>
-
-    <p class="retention-note">
-      Deleting this fragment removes only the fragment. The catalogued Image and file are kept.
-    </p>
-
-    <div class="actions">
-      <button
-        type="button"
-        class="primary"
-        aria-label="Select or replace the Image for the selected fragment"
-        [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
-        [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Select or replace the catalogued Image for this fragment'"
-        [disabled]="!vm.canSelectOrReplace"
-        (click)="selectImage.emit()">
-        Select/replace Image
-      </button>
-      <button
-        type="button"
-        aria-label="Clear the Image from the selected fragment"
-        [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
-        [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Clear the Image reference without deleting the catalogued Image'"
-        [disabled]="!vm.canClear"
-        (click)="clearImage.emit()">
-        Clear Image
-      </button>
-      <span *ngIf="vm.mutationInFlight" class="visually-hidden" role="status" aria-live="polite">
-        Image reference edit in progress
-      </span>
-    </div>
-  </div>
-</section>
+  </section>
+}
