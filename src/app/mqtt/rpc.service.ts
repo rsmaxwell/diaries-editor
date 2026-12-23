@@ -18,7 +18,7 @@ import { Signin, SigninReply, SigninRequest } from "../model/signin";
 import { Register, RegisterRequest } from "../model/register";
 import { Diary, UpdateDiaryRequest } from "../model/diary";
 import { RefreshTokenReply, RefreshTokenRequest } from "../model/refresh.token";
-import { AddFragmentRequest, DeleteFragmentRequest, Fragment, LockFragmentRequest, NormaliseFragmentsRequest, UnlockFragmentRequest, UpdateFragmentRequest, UpdateImageReferenceRequest, UpdateImageLinkRequest } from "../model/fragment";
+import { AddFragmentRequest, DeleteFragmentRequest, Fragment, LockFragmentRequest, NormaliseFragmentsRequest, UnlockFragmentRequest, UpdateFragmentRequest, UpdateImageReferenceRequest, UpdateImageLinkRequest, UpdateFragmentContentRequest } from "../model/fragment";
 import { AddAnnualFragmentRequest, NormaliseAnnualFragmentsRequest } from "../model/annual-fragment-request";
 import { AnnualPlacement } from "../model/annual-fragments";
 import { AccessTokenService } from "../user/token/accessTokenService";
@@ -815,6 +815,25 @@ export class RpcService {
 
     updateImageLink$(fragment: Fragment, intent: { set: string } | { clear: true }): Observable<number> {
         const request = new UpdateImageLinkRequest(fragment, intent);
+        return this.trackedFragmentRpc$(fragment.id, false, generation => forkJoin({ cfg: this.configService.getConfig(), client: this.mqtt.getConnection() }).pipe(
+            switchMap(({ client }) => {
+                if (generation !== this.fragmentLockGeneration) throw new StaleAuthenticationError();
+                return this.authorisedRpcRequest<number>(
+                client,
+                Constants.replyTopic(this.mqtt.getClientId()),
+                { function: 'updateFragment', args: request },
+                ReplyHandler.getBufferAsNumber
+            );
+            })
+        ));
+    }
+
+    /** 0093-CHG: text plus Image and/or link changes in one updateFragment (one lock, one version). */
+    updateFragmentContent$(
+        fragment: Fragment,
+        change: { imageId?: number | null; link?: { set: string } | { clear: true } }
+    ): Observable<number> {
+        const request = new UpdateFragmentContentRequest(fragment, change);
         return this.trackedFragmentRpc$(fragment.id, false, generation => forkJoin({ cfg: this.configService.getConfig(), client: this.mqtt.getConnection() }).pipe(
             switchMap(({ client }) => {
                 if (generation !== this.fragmentLockGeneration) throw new StaleAuthenticationError();

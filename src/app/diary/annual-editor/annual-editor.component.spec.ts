@@ -23,6 +23,7 @@ describe('AnnualEditorComponent (0054)', () => {
     const rpc = {
       updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(of(fragment())),
       updateImageLink$: jasmine.createSpy('updateImageLink$').and.returnValue(of(fragment())),
+      updateFragmentContent$: jasmine.createSpy('updateFragmentContent$').and.returnValue(of(1)),
       addAnnualFragment$: jasmine.createSpy('addAnnualFragment$').and.returnValue(of(fragment())),
       deleteFragment$: jasmine.createSpy('deleteFragment$').and.returnValue(of({}))
     };
@@ -372,6 +373,46 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(component.newImageId).toBeNull();
     expect(component.newImageLabel).toBe('');
     expect(component.newImageLinkUrl).toBe('');
+  });
+
+  it('clears the Image of an edited annual fragment, and with it the link, in one update (0093-CHG)', async () => {
+    const { component, rpc } = fixture();
+    const item = fragment({ imageId: 5, imageLinkUrl: 'https://example.test/map' });
+    await component.beginEdit(item);
+    expect(component.editImageId).toBe(5);
+    component.clearEditImage();
+    expect(component.editImageLinkUrl).toBe('');
+    expect(await component.save(item)).toBeTrue();
+    expect(rpc.updateFragmentContent$).toHaveBeenCalledTimes(1);
+    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1]).toEqual({ imageId: null });
+    expect(rpc.updateImageLink$).not.toHaveBeenCalled();
+    expect(rpc.updateFragment$).not.toHaveBeenCalled();
+  });
+
+  it('gives an edited annual fragment an Image and a link together (0093-CHG)', async () => {
+    const { component, rpc } = fixture();
+    const item = fragment();
+    await component.beginEdit(item);
+    const closed = new Subject<any>();
+    (component as any).dialog = { open: () => ({ closed }) };
+    const choosing = component.chooseEditImage();
+    closed.next({ url: 'u', name: 'p.png', imageId: 9, relativePath: 'images/p.png' }); closed.complete();
+    await choosing;
+    expect(component.editImageId).toBe(9);
+    expect(component.editImageLabel).toBe('images/p.png');
+    component.editImageLinkUrl = 'https://example.test/a';
+    expect(await component.save(item)).toBeTrue();
+    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1])
+      .toEqual({ imageId: 9, link: { set: 'https://example.test/a' } });
+  });
+
+  it('changes only the link of an edited annual fragment that keeps its Image (0093-CHG)', async () => {
+    const { component, rpc } = fixture();
+    const item = fragment({ imageId: 5, imageLinkUrl: 'https://example.test/old' });
+    await component.beginEdit(item);
+    component.editImageLinkUrl = '';
+    expect(await component.save(item)).toBeTrue();
+    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1]).toEqual({ link: { clear: true } });
   });
 
   it('does not move a new annual draft to another inferred year', () => {

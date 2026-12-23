@@ -39,11 +39,23 @@
             <p class="html-count" [class.over-limit]="(editText || '').length > maxHtmlLength">
               HTML: {{ (editText || '').length }} / {{ maxHtmlLength }} characters
             </p>
-            @if (fragment.imageId) {
-              <label for="annual-edit-image-link">Link</label>
-              <input id="annual-edit-image-link" type="url" [(ngModel)]="editImageLinkUrl"
-                [disabled]="signOutSuspended || busy" aria-label="Edit annual Image link" />
-            }
+            <div class="new-image" role="group" aria-label="Catalogue Image">
+              @if (editImageId !== null) {
+                <p class="new-image-choice">Image: {{ editImageId }}{{ editImageLabel ? ' — ' + editImageLabel : '' }}</p>
+              }
+              <div class="new-image-actions">
+                <button type="button" [disabled]="signOutSuspended || busy" (click)="chooseEditImage()">{{ editImageId !== null ? 'Change image…' : 'Select image…' }}</button>
+                @if (editImageId !== null) {
+                  <button type="button" [disabled]="signOutSuspended || busy" (click)="clearEditImage()">Clear image</button>
+                }
+              </div>
+              @if (editImageId !== null) {
+                <label class="new-image-link" for="annual-edit-image-link">Link
+                  <input id="annual-edit-image-link" type="url" [(ngModel)]="editImageLinkUrl"
+                    [disabled]="signOutSuspended || busy" aria-label="Edit annual Image link" />
+                </label>
+              }
+            </div>
             @if (saveError) { <p class="save-error" role="alert">{{ saveError }}</p> }
             @if (busy) { <p role="status">Saving…</p> }
             <button type="button" [disabled]="contextConflict || signOutSuspended || busy || (editText || '').length > maxHtmlLength" (click)="save(fragment)">Save</button>

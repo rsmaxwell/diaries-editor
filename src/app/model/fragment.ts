@@ -217,6 +217,36 @@ export class UpdateImageLinkRequest extends UpdateFragmentRequest {
   }
 }
 
+/**
+ * 0093-CHG: one update carrying text plus an Image change and/or a link change, so an
+ * edit that changes several of them needs only one lock and one version bump.
+ * `imageId` is omitted to preserve, a positive id to set, null to clear (the Responder
+ * then clears the link too). The link intent is omitted to preserve.
+ */
+export class UpdateFragmentContentRequest extends UpdateFragmentRequest {
+  declare public imageId?: number | null;
+  declare public imageLinkUrl?: string;
+  declare public clearImageLinkUrl?: true;
+
+  constructor(
+    fragment: Fragment,
+    change: { imageId?: number | null; link?: { set: string } | { clear: true } }
+  ) {
+    super(fragment.id, fragment.year, fragment.month, fragment.day,
+      fragment.sequence, fragment.version, fragment.text);
+    if (change.imageId !== undefined) {
+      if (change.imageId !== null && (!Number.isInteger(change.imageId) || change.imageId <= 0)) {
+        throw new Error('Image id must be a positive integer or null');
+      }
+      this.imageId = change.imageId;
+    }
+    if (change.link) {
+      if ('set' in change.link) this.imageLinkUrl = requireSafeImageLinkUrl(change.link.set);
+      else this.clearImageLinkUrl = true;
+    }
+  }
+}
+
 /** Check untrusted retained URLs before presenting them as clickable links. */
 export function safeImageLinkUrl(value: unknown): string | null {
   if (typeof value !== 'string' || !value.length || value.length > 4096 || /[\u0000-\u0020\u007f]/.test(value)) return null;
