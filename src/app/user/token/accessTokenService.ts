@@ -79,6 +79,20 @@ export class AccessTokenService extends TokenService {
     sessionStorage.removeItem('diaries.sessionId');
   }
 
+  /**
+   * 0070-FEAT E3: the session ended involuntarily. Clear the tokens and identity but keep
+   * this tab's session id, so that signing in again resumes it (and its fragment locks).
+   * Returns who was signed in, for the in-place sign-in dialog; null if nobody was.
+   */
+  endSessionForReauthentication(): { userId: number; username: string; knownAs: string | null } | null {
+    const userId = this.userId;
+    const username = this.username;
+    const knownAs = this.knownAs;
+    this.clearToken();
+    this.refreshTokenService.clearToken();
+    return userId != null && username ? { userId, username, knownAs: knownAs ?? null } : null;
+  }
+
   // 0070: optional so directly constructed test fixtures need not supply it.
   constructor(private refreshTokenService: RefreshTokenService, private drafts?: DraftStore) {
     super("accessToken");

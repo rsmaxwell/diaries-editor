@@ -148,4 +148,34 @@ describe('0060 authentication lifecycle', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     });
   }
+  // ---------------------------------------------------------------------------
+  // 0070-FEAT E3: signing in again in place
+  // ---------------------------------------------------------------------------
+
+  it('0070: a failed refresh asks the same user to sign in again in place, keeping the tab session id', () => {
+    const reauth = { inProgress: false, signInAgain: jasmine.createSpy('signInAgain').and.resolveTo(true) };
+    const inPlace = new TokenRequestor(access, refresh, { refreshToken$: () => reply } as any, router, access, reauth as any);
+    inPlace.sendRefreshRequest().subscribe();
+    reply.error(new Error('refresh failed'));
+    expect(reauth.signInAgain).toHaveBeenCalledWith({ userId: 1, username: 'editor', knownAs: 'Editor' }, '/diaries');
+    expect(access.getCurrentToken()).toBeNull();
+    expect(refresh.getCurrentToken()).toBeNull();
+    expect(sessionStorage.getItem('diaries.sessionId')).toBe('old-session');
+    expect(router.navigate).not.toHaveBeenCalled();
+    inPlace.stop();
+  });
+
+  it('0070: a rejected request asks the same user to sign in again in place, once', () => {
+    const reauth = { inProgress: false, signInAgain: jasmine.createSpy('signInAgain').and.resolveTo(true) };
+    const rpc = new RpcService({ getConnection: () => new Promise(() => {}) } as any,
+      {} as any, access, refresh, router, reauth as any);
+    (rpc as any).redirectToSignin();
+    expect(reauth.signInAgain).toHaveBeenCalledWith({ userId: 1, username: 'editor', knownAs: 'Editor' }, '/diaries');
+    expect(sessionStorage.getItem('diaries.sessionId')).toBe('old-session');
+    reauth.inProgress = true;
+    (rpc as any).redirectToSignin();
+    expect(reauth.signInAgain).toHaveBeenCalledTimes(1);
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
 });

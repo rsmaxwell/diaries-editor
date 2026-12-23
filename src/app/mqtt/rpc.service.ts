@@ -5,7 +5,8 @@ import { Buffer } from 'buffer';
 import mqtt, { IClientPublishOptions, IPublishPacket } from "mqtt";
 import { HttpStatusCode } from "@angular/common/http";
 import { v4 as uuidv4 } from 'uuid';
-import { Injectable, isDevMode } from "@angular/core";
+import { Injectable, isDevMode, Optional } from "@angular/core";
+import { ReauthService } from "../user/reauth/reauth.service";
 
 import { Insert, Status } from "./status";
 import { Page, UpdatePageRequest } from "../model/page";
@@ -131,7 +132,8 @@ export class RpcService {
         private configService: ConfigService,
         private accessTokenService: AccessTokenService,
         private refreshTokenService: RefreshTokenService,
-        private router: Router
+        private router: Router,
+        @Optional() private reauth?: ReauthService
     ) {
         this.ensureListener()
     }
@@ -321,9 +323,15 @@ export class RpcService {
 
     private redirectToSignin(): void {
         if (this.accessTokenService.deferSignOutAuthenticationFailure?.()) return;
-        this.accessTokenService.clearSession();
-
         const returnUrl = this.router.url || '/';
+        if (this.reauth) {
+            // 0070-FEAT E3: sign in again in place; the editor and its draft stay open.
+            if (this.reauth.inProgress) return;
+            const identity = this.accessTokenService.endSessionForReauthentication();
+            void this.reauth.signInAgain(identity, returnUrl);
+            return;
+        }
+        this.accessTokenService.clearSession();
         this.router.navigate(['/signin'], { queryParams: { returnUrl } });
     }
 
