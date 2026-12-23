@@ -5,7 +5,7 @@ import { Marquee } from "./marquee";
 import { MqttService } from "../mqtt/mqtt.service";
 import { Diary } from "./diary";
 import { Page } from "./page";
-import { Fragment, hasAuthoritativePage, isMarqueeFragment, isImageFragment } from "./fragment";
+import { Fragment, hasAuthoritativePage } from "./fragment";
 import { LiveObjectService } from "../mqtt/live.object.service";
 import { CatalogueImage } from "./image";
 
@@ -13,7 +13,7 @@ export function matchingMarqueeForFragment(
   fragment: Fragment | null,
   marquees: Marquee[]
 ): Marquee | null {
-  if (!(isMarqueeFragment(fragment) || isImageFragment(fragment)) || !hasAuthoritativePage(fragment)) {
+  if (!hasAuthoritativePage(fragment)) {
     return null;
   }
 
@@ -104,7 +104,7 @@ export class ModelContext {
 
     this.selectedImage$ = this.selectedFragment$.pipe(
       map(fragment =>
-        fragment?.type === 'IMAGE' &&
+        !!fragment &&
         Number.isInteger(fragment.imageId) &&
         (fragment.imageId as number) > 0
           ? fragment.imageId as number
@@ -163,7 +163,7 @@ export class ModelContext {
     combineLatest([this.selectedFragment$, this.marquees$])
       .pipe(
         map(([fragment, marquees]) => {
-          if (!(isMarqueeFragment(fragment) || isImageFragment(fragment)) || !hasAuthoritativePage(fragment)) {
+          if (!hasAuthoritativePage(fragment)) {
             return null;
           }
 

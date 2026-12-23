@@ -11,7 +11,7 @@ import { FragmentActionsComponent, SourceActionsComponent } from './panel-action
 // 0085-FEAT E5: the page actions moved from the page header onto the panels.
 describe('Panel actions (0085 E5)', () => {
   const marqueeFragment = {
-    id: 33, pageId: 22, type: 'MARQUEE', marqueeId: 44,
+    id: 33, pageId: 22, marqueeId: 44,
     year: 1830, month: 2, day: 3, sequence: 1000
   };
   const selectedFragment$ = new BehaviorSubject<any>(marqueeFragment);
@@ -68,7 +68,7 @@ describe('Panel actions (0085 E5)', () => {
     });
 
     it('shows only add marquee for an IMAGE fragment without a linked region', async () => {
-      selectedFragment$.next({ ...marqueeFragment, type: 'IMAGE', marqueeId: null });
+      selectedFragment$.next({ ...marqueeFragment, marqueeId: null });
       selectedMarquee$.next(null);
       const fixture = await render(SourceActionsComponent);
       expect(button(fixture, 'Add marquee to selected fragment')).not.toBeNull();
@@ -102,9 +102,9 @@ describe('Panel actions (0085 E5)', () => {
   });
 
   describe('Fragment actions', () => {
-    it('enables Add Image Fragment only when diary/page/day context is authoritative', async () => {
+    it('enables Add fragment only when diary/page/day context is authoritative', async () => {
       const fixture = await render(FragmentActionsComponent);
-      const add = button(fixture, 'Add Image Fragment')!;
+      const add = button(fixture, 'Add fragment')!;
       expect(add.disabled).toBeFalse();
 
       selectedPage$.next({ id: 23, diaryId: 11 });
@@ -113,17 +113,17 @@ describe('Panel actions (0085 E5)', () => {
       expect(add.disabled).toBeTrue();
     });
 
-    it('marks Add Image Fragment busy and disables it while its workflow is active', async () => {
+    it('marks Add fragment busy and disables it while its workflow is active', async () => {
       const fixture = await render(FragmentActionsComponent);
       const actionState = TestBed.inject(ImageFragmentActionStateService);
-      const add = button(fixture, 'Add Image Fragment')!;
+      const add = button(fixture, 'Add fragment')!;
 
       expect(actionState.tryBeginAddImageFragment()).toBeTrue();
       await fixture.whenStable();
       fixture.detectChanges();
       expect(add.disabled).toBeTrue();
       expect(add.getAttribute('aria-busy')).toBe('true');
-      expect(add.title).toContain('Adding Image Fragment');
+      expect(add.title).toContain('Adding fragment');
 
       actionState.endAddImageFragment();
       await fixture.whenStable();
@@ -131,11 +131,11 @@ describe('Panel actions (0085 E5)', () => {
       expect(add.getAttribute('aria-busy')).toBeNull();
     });
 
-    it('sends delete and Add Image Fragment to the fragment page', async () => {
+    it('sends delete and Add fragment to the fragment page', async () => {
       const fixture = await render(FragmentActionsComponent);
-      button(fixture, 'Add Image Fragment')!.click();
+      button(fixture, 'Add fragment')!.click();
       button(fixture, 'Delete selected fragment')!.click();
-      expect(commands.map(c => c.kind)).toEqual(['addImageFragment', 'delete']);
+      expect(commands.map(c => c.kind)).toEqual(['addFragment', 'delete']);
     });
   });
 });

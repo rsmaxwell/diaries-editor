@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, map, Observable, shareReplay, startWith } from 'rxjs';
 
 import { ModelContext } from '../model/model-context';
-import { isImageFragment } from '../model/fragment';
+import { hasAuthoritativePage } from '../model/fragment';
 import { canAddImageFragment } from './image-fragment-authoring';
 
 /**
@@ -32,7 +32,8 @@ export class ImageFragmentActionStateService {
   constructor(modelContext: ModelContext) {
     this.selectedFragmentIsImage$ = modelContext.selectedFragment$.pipe(
       startWith(null),
-      map(fragment => isImageFragment(fragment)),
+      // 0093-CHG: one fragment kind; image actions apply to any page fragment.
+      map(fragment => hasAuthoritativePage(fragment)),
       distinctUntilChanged(),
       shareReplay({ bufferSize: 1, refCount: true })
     );
@@ -40,7 +41,7 @@ export class ImageFragmentActionStateService {
     this.selectedImageHasAttachedImage$ = modelContext.selectedFragment$.pipe(
       startWith(null),
       map(fragment =>
-        isImageFragment(fragment) &&
+        !!fragment &&
         Number.isInteger(fragment.imageId) &&
         (fragment.imageId as number) > 0
       ),

@@ -7,10 +7,12 @@ import { AnnualQuillPreviewDirective } from './annual-quill-preview.directive';
 import { Page } from '../../model/page';
 import Quill from 'quill';
 import { TEXT_EDITOR_MODULES, blockInlineImageInsertion } from '../../fragment/quill-text-toolbar';
-import { firstValueFrom, from, Subject, switchMap, take, takeUntil } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, from, Subject, switchMap, take, takeUntil } from 'rxjs';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { FileSelection, FilesListDialogComponent } from '../../files-list-dialog/files-list-dialog.component';
 import { AnnualPlacement, annualTopicFilter, orderedAnnualFragments } from '../../model/annual-fragments';
 import { AddAnnualFragmentRequest } from '../../model/annual-fragment-request';
-import { ContentFragmentType, Fragment, ImageFragment } from '../../model/fragment';
+import { Fragment } from '../../model/fragment';
 import { MqttService } from '../../mqtt/mqtt.service';
 import { LiveObjectListService } from '../../mqtt/live.object.list.service';
 import { RpcService } from '../../mqtt/rpc.service';
@@ -38,9 +40,10 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   year = new Date().getFullYear();
   placement: AnnualPlacement = 'PREAMBLE';
   fragments: Fragment[] = [];
-  newType: ContentFragmentType = 'TEXT';
   newText = '';
   newImageId: number | null = null;
+  /** What the catalogue dialog returned for newImageId, shown beside the Choose button. */
+  newImageLabel = '';
   newImageLinkUrl = '';
   editingId: number | null = null;
   editText = '';
@@ -84,6 +87,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     if (this.signOutSuspended || this.busy || this.editingId !== null) return;
     this.newText = '';
     this.newImageId = null;
+    this.newImageLabel = '';
     this.newImageLinkUrl = '';
     if (this.deferredDiaryChange) this.applyDiaryChange();
   }
@@ -99,15 +103,11 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   hasUnsavedEditsForSignOut(): boolean {
     const original = this.originalEditFragment;
     return this.hasNewDraft() || (this.editingId !== null && (!original ||
-      (original.type === 'IMAGE' ? this.editImageLinkUrl.trim() !== (original.imageLinkUrl ?? '') : !this.isTextUnchanged())));
+      this.editImageLinkUrl.trim() !== (original.imageLinkUrl ?? '') || !this.isTextUnchanged()));
   }
 
   private async saveForSignOut(): Promise<void> {
     if (this.pendingGroupRefresh || this.contextConflict) throw new Error('Annual editing context changed; review the draft before signing out');
-    if (this.hasNewDraft() && (this.newType === 'IMAGE' ? this.hasNewText() :
-      this.newImageId !== null || !!this.newImageLinkUrl.trim())) {
-      throw new Error('Annual draft contains content for a different fragment type');
-    }
     if (this.editingId !== null) {
       const original = this.originalEditFragment;
       if (!original || !await this.save(original, true)) throw new Error('Annual edit could not be saved');
@@ -151,7 +151,8 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     private locks: FragmentLockService,
     private alerts: AlertService,
     private reorder: FragmentReorderService,
-    signOut?: EditorSignOutService
+    signOut?: EditorSignOutService,
+    private dialog?: Dialog
   ) {
     this.unregisterSignOut = signOut?.register({
       freeze: () => this.suspendForSignOut(),
@@ -296,7 +297,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     const original = this.originalEditFragment;
     if (this.editingId !== null && original && !this.busy) {
       const current = next.find(f => f.id === original.id);
-      if (!current || current.version !== original.version || current.type !== original.type ||
+      if (!current || current.version !== original.version || current.imageId !== original.imageId ||
           current.text !== original.text || current.imageLinkUrl !== original.imageLinkUrl) {
         this.contextConflict = true;
         this.saveError = 'The annual fragment changed on the server. Copy your edits before cancelling.';
@@ -316,20 +317,65 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       const last = this.fragments[this.fragments.length - 1];
       const request = new AddAnnualFragmentRequest({
         year: this.year, placement: this.placement,
-        type: this.newType, sequence: last ? last.sequence + 1 : 1,
-        text: this.newType === 'IMAGE' ? '' : (this.newText ?? ''),
-        ...(this.newType === 'IMAGE' ? {
-          imageId: this.newImageId ?? undefined,
-          imageLinkUrl: this.newImageLinkUrl || undefined
-        } : {})
+        sequence: last ? last.sequence + 1 : 1,
+        text: this.newText ?? '',
+        // 0093-CHG: one fragment kind; the Image and the link are optional.
+        imageId: this.newImageId ?? undefined,
+        // A link needs an Image; it is only offered (and sent) with one.
+        imageLinkUrl: this.newImageId !== null ? (this.newImageLinkUrl.trim() || undefined) : undefined
       });
       await firstValueFrom(this.rpc.addAnnualFragment$(request).pipe(take(1)));
       this.newText = '';
       this.newImageId = null;
+      this.newImageLabel = '';
       this.newImageLinkUrl = '';
       return true;
     } catch (err) { this.alerts.error(alertText(err, 'Could not add the fragment')); return false; }
     finally { this.finishOperation(); }
+  }
+
+  /**
+   * 0093-CHG: choose the new fragment's Image from the Image Catalogue, using the same
+   * catalogue-image dialog as Select image on a page fragment.
+   */
+  async chooseNewImage(): Promise<void> {
+    if (!this.dialog || this.signOutSuspended || this.busy || this.editingId !== null) return;
+    const path$ = new BehaviorSubject<string>(this.diaryName?.trim() ? `/${this.diaryName.trim()}/images` : '/');
+    const ref: DialogRef<FileSelection, FilesListDialogComponent> =
+      this.dialog.open(FilesListDialogComponent, {
+        width: '80vw',
+        height: '70vh',
+        minWidth: 'min(560px, 96vw)',
+        minHeight: 'min(380px, 92vh)',
+        maxWidth: '96vw',
+        maxHeight: '92vh',
+        panelClass: 'files-dialog-panel',
+        ariaLabel: 'Choose a catalogued Image for the new annual fragment',
+        autoFocus: 'first-tabbable',
+        restoreFocus: true,
+        data: { path$, select: true, selectionMode: 'catalogue-image' }
+      });
+    let selection: FileSelection | undefined;
+    try {
+      selection = await firstValueFrom(ref.closed.pipe(take(1)));
+    } finally {
+      path$.complete();
+    }
+    if (!selection) return;
+    const imageId = selection.imageId;
+    if (!Number.isInteger(imageId) || (imageId as number) <= 0) {
+      this.alerts.error('The selected file is not a catalogued Image.');
+      return;
+    }
+    this.newImageId = imageId as number;
+    this.newImageLabel = selection.relativePath || selection.name || '';
+  }
+
+  /** Clearing the Image also clears the link: a link needs an Image (0093-CHG). */
+  clearNewImage(): void {
+    this.newImageId = null;
+    this.newImageLabel = '';
+    this.newImageLinkUrl = '';
   }
 
   async beginEdit(fragment: Fragment): Promise<void> {
@@ -366,25 +412,20 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       if (!await this.locks.lockFragmentForEdit(fragment.id))
         throw new Error('Unable to reacquire annual Fragment lock');
       this.editLockHeld = true;
-      if (fragment.type === 'IMAGE') {
-        const requestedLink = this.editImageLinkUrl.trim();
-        const existingLink = fragment.imageLinkUrl ?? '';
-        if (requestedLink === existingLink) {
-          if (!await this.locks.unlockFragment(fragment.id, 'annual image link unchanged'))
-            throw new Error('Unable to release annual Fragment lock');
-        } else {
-          const intent: { set: string } | { clear: true } = requestedLink
-            ? { set: requestedLink } : { clear: true };
-          await firstValueFrom(this.rpc.updateImageLink$(fragment as ImageFragment, intent).pipe(take(1)));
-        }
-      } else {
-        if ((this.editText ?? '').length > this.maxHtmlLength)
-          throw new Error(`Text exceeds ${this.maxHtmlLength} characters (HTML)`);
-        if (!this.isTextUnchanged()) {
-          await firstValueFrom(this.rpc.updateFragment$({ ...fragment, text: this.editText ?? '' }).pipe(take(1)));
-        } else if (!await this.locks.unlockFragment(fragment.id, 'annual edit unchanged')) {
-          throw new Error('Unable to release annual Fragment lock');
-        }
+      // 0093-CHG: one fragment kind; text and link are saved together in one update.
+      if ((this.editText ?? '').length > this.maxHtmlLength)
+        throw new Error(`Text exceeds ${this.maxHtmlLength} characters (HTML)`);
+      const requestedLink = this.editImageLinkUrl.trim();
+      const linkChanged = requestedLink !== (fragment.imageLinkUrl ?? '');
+      const edited = { ...fragment, text: this.isTextUnchanged() ? fragment.text : (this.editText ?? '') };
+      if (linkChanged) {
+        const intent: { set: string } | { clear: true } = requestedLink
+          ? { set: requestedLink } : { clear: true };
+        await firstValueFrom(this.rpc.updateImageLink$(edited, intent).pipe(take(1)));
+      } else if (!this.isTextUnchanged()) {
+        await firstValueFrom(this.rpc.updateFragment$(edited).pipe(take(1)));
+      } else if (!await this.locks.unlockFragment(fragment.id, 'annual edit unchanged')) {
+        throw new Error('Unable to release annual Fragment lock');
       }
       this.editLockHeld = false;
       this.editingId = null;

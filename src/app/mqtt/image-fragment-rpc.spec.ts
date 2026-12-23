@@ -1,11 +1,11 @@
 import { Buffer } from 'buffer';
 import { firstValueFrom } from 'rxjs';
-import { AddFragmentRequest, AddImageFragmentRequest, ImageFragment } from '../model/fragment';
+import { AddFragmentRequest, Fragment } from '../model/fragment';
 import { FragmentLockService } from '../fragment/fragment-lock.service';
 import { EditorSignOutService } from '../user/signout/editor-sign-out.service';
 import { RpcError, RpcService } from './rpc.service';
 
-describe('ImageFragment RPC contract', () => {
+describe('Fragment RPC contract', () => {
   let service: RpcService;
   let client: any;
   let received: (topic: string, payload: Buffer, packet: unknown) => void;
@@ -17,10 +17,9 @@ describe('ImageFragment RPC contract', () => {
   let unlockStatuses: number[];
   let generation: number;
 
-  const imageReply = (): ImageFragment => ({
+  const imageReply = (): Fragment => ({
     id: 84,
     pageId: 12,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -93,13 +92,13 @@ describe('ImageFragment RPC contract', () => {
   });
 
   it('sends exactly the addImageFragment creation fields and returns the committed IMAGE Fragment', async () => {
-    const request = new AddImageFragmentRequest(12, 1830, 2, 3, 4.5, 'Image fragment', 101);
-    const value: ImageFragment = await firstValueFrom(service.addImageFragment$(request));
+    const request = AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Image fragment', 101);
+    const value: Fragment = await firstValueFrom(service.addFragment$(request));
 
     expect(published.length).toBe(1);
     expect(published[0].topic).toBe('diaries/rpc/request');
     expect(published[0].payload).toEqual({
-      function: 'addImageFragment',
+      function: 'addFragment',
       args: {
         pageId: 12,
         year: 1830,
@@ -114,15 +113,14 @@ describe('ImageFragment RPC contract', () => {
     expect(Object.hasOwn(published[0].payload.args, 'type')).toBeFalse();
     expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBeFalse();
     expect(value).toEqual(imageReply());
-    expect(value.type).toBe('IMAGE');
     expect(value.marqueeId).toBeNull();
   });
 
   it('omits imageId from JSON when the optional creation reference is omitted', async () => {
     replyPayload = { ...imageReply(), imageId: null };
-    const request = new AddImageFragmentRequest(12, 1830, 2, 3, 4.5, 'Incomplete image fragment');
+    const request = AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Incomplete image fragment');
 
-    await firstValueFrom(service.addImageFragment$(request));
+    await firstValueFrom(service.addFragment$(request));
 
     expect(published[0].payload.args).toEqual({
       pageId: 12,
@@ -137,9 +135,9 @@ describe('ImageFragment RPC contract', () => {
 
   it('preserves an explicit null imageId when requested', async () => {
     replyPayload = { ...imageReply(), imageId: null };
-    const request = new AddImageFragmentRequest(12, 1830, 2, 3, 4.5, 'Incomplete image fragment', null);
+    const request = AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Incomplete image fragment', null);
 
-    await firstValueFrom(service.addImageFragment$(request));
+    await firstValueFrom(service.addFragment$(request));
 
     expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBeTrue();
     expect(published[0].payload.args.imageId).toBeNull();
@@ -151,8 +149,8 @@ describe('ImageFragment RPC contract', () => {
       replyPayload = { error: `synthetic ${code}` };
 
       try {
-        await firstValueFrom(service.addImageFragment$(
-          new AddImageFragmentRequest(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
+        await firstValueFrom(service.addFragment$(
+          AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
         ));
         fail('Expected RpcError');
       } catch (error) {
@@ -169,8 +167,8 @@ describe('ImageFragment RPC contract', () => {
     replyPayload = { error: 'synthetic 401' };
 
     try {
-      await firstValueFrom(service.addImageFragment$(
-        new AddImageFragmentRequest(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
+      await firstValueFrom(service.addFragment$(
+        AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
       ));
       fail('Expected RpcError');
     } catch (error) {
@@ -179,9 +177,9 @@ describe('ImageFragment RPC contract', () => {
     }
 
     expect(published.map(item => item.payload.function)).toEqual([
-      'addImageFragment',
+      'addFragment',
       'refreshToken',
-      'addImageFragment'
+      'addFragment'
     ]);
     expect(published[0].options.properties.userProperties.accessToken).toBe('access-1');
     expect(published[2].options.properties.userProperties.accessToken).toBe('access-2');
@@ -192,7 +190,6 @@ describe('ImageFragment RPC contract', () => {
     replyPayload = {
       id: 85,
       pageId: 12,
-      type: 'MARQUEE',
       imageId: null,
       marqueeId: 501,
       year: 1830,
@@ -254,7 +251,7 @@ describe('ImageFragment RPC contract', () => {
   it('sends a positive imageId only through deliberate IMAGE replacement', async () => {
     replyPayload = 84;
 
-    await firstValueFrom(service.updateImageFragment$({
+    await firstValueFrom(service.updateImageReference$({
       ...imageReply(),
       version: 8
     }, 202));
@@ -278,7 +275,7 @@ describe('ImageFragment RPC contract', () => {
   it('sends explicit imageId null only through deliberate IMAGE clear', async () => {
     replyPayload = 84;
 
-    await firstValueFrom(service.updateImageFragment$({
+    await firstValueFrom(service.updateImageReference$({
       ...imageReply(),
       version: 9
     }, null));

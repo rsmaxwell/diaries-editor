@@ -3,7 +3,7 @@ import { Step13RpcDiagnostics, summariseStep13RpcRequest } from './step13-rpc-di
 describe('Step 13 RPC diagnostics redaction', () => {
   it('captures a positive addImageFragment imageId without transcription text or secrets', () => {
     const summary = summariseStep13RpcRequest({
-      function: 'addImageFragment',
+      function: 'addFragment',
       args: {
         pageId: 685,
         year: 1828,
@@ -20,7 +20,7 @@ describe('Step 13 RPC diagnostics redaction', () => {
     expect(summary).toEqual({
       capturedAt: '2026-10-05T12:00:00.000Z',
       correlationId: 'corr-add',
-      function: 'addImageFragment',
+      function: 'addFragment',
       args: {
         pageId: 685,
         year: 1828,
@@ -83,7 +83,7 @@ describe('Step 13 RPC diagnostics redaction', () => {
     expect(JSON.stringify(explicitNull)).not.toContain('marqueeId":');
   });
 
-  it('ignores RPC functions outside the Step 13 ImageFragment evidence set', () => {
+  it('ignores RPC functions outside the Step 13 Fragment evidence set', () => {
     expect(summariseStep13RpcRequest({
       function: 'signin',
       args: { email: 'private@example.invalid', password: 'secret' }
@@ -102,7 +102,7 @@ describe('Step 13 RPC diagnostics redaction', () => {
     api.clear();
 
     diagnostics.captureRequest('corr-reply', {
-      function: 'addImageFragment',
+      function: 'addFragment',
       args: {
         pageId: 685,
         year: 1828,
@@ -119,7 +119,6 @@ describe('Step 13 RPC diagnostics redaction', () => {
       new TextEncoder().encode(JSON.stringify({
         id: 2333,
         pageId: 685,
-        type: 'IMAGE',
         imageId: 90,
         marqueeId: null,
         year: 1828,

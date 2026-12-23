@@ -1,11 +1,13 @@
 import { AnnualPlacement } from './annual-fragments';
-import { ContentFragmentType, requireSafeImageLinkUrl } from './fragment';
+import { requireSafeImageLinkUrl } from './fragment';
 
-/** Explicit year-level creation request. Page, Marquee and day are not accepted by the responder. */
+/**
+ * Explicit year-level creation request. Page, Marquee and day are not accepted by the responder.
+ * 0093-CHG: no type; the Image and the link are optional.
+ */
 export class AddAnnualFragmentRequest {
   readonly year: number;
   readonly placement: AnnualPlacement;
-  readonly type: ContentFragmentType;
   readonly sequence: number;
   readonly text: string;
   readonly imageId?: number;
@@ -13,22 +15,18 @@ export class AddAnnualFragmentRequest {
 
   constructor(input: {
     year: number; placement: AnnualPlacement;
-    type: ContentFragmentType; sequence: number; text: string;
+    sequence: number; text: string;
     imageId?: number; imageLinkUrl?: string;
   }) {
     if (!Number.isSafeInteger(input.year) || input.year < 1 || input.year > 9999) throw new Error('Invalid year');
     if (input.placement !== 'PREAMBLE' && input.placement !== 'EPILOGUE')
       throw new Error('Annual placement must be PREAMBLE or EPILOGUE');
-    if (input.type !== 'TEXT' && input.type !== 'IMAGE') throw new Error('Invalid annual Fragment type');
     if (!Number.isFinite(input.sequence)) throw new Error('Invalid sequence');
-    if (input.type === 'TEXT' && (input.imageId != null || input.imageLinkUrl != null))
-      throw new Error('TEXT content cannot have an Image reference');
-    if (input.type === 'IMAGE' && (!Number.isSafeInteger(input.imageId) || (input.imageId as number) <= 0))
-      throw new Error('IMAGE content requires a Catalogue Image ID');
+    if (input.imageId != null && (!Number.isSafeInteger(input.imageId) || input.imageId <= 0))
+      throw new Error('Catalogue Image ID must be a positive integer');
     if (input.text.length > 4096) throw new Error('Text exceeds 4096 characters');
     this.year = input.year;
     this.placement = input.placement;
-    this.type = input.type;
     this.sequence = input.sequence;
     this.text = input.text;
     if (input.imageId != null) this.imageId = input.imageId;

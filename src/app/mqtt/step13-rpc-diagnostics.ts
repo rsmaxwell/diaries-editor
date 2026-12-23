@@ -1,7 +1,7 @@
 /**
  * Temporary Step 13 diagnostic capture for 0027-FEAT live verification.
  *
- * The capture is deliberately narrow: only addImageFragment and updateFragment
+ * The capture is deliberately narrow: only addFragment and updateFragment
  * are recorded, and request args are allow-listed so authentication values and
  * transcription text never enter the evidence stream.
  */
@@ -29,7 +29,7 @@ export interface Step13RpcDiagnosticArgs {
 export interface Step13RpcDiagnosticRequest {
   capturedAt: string;
   correlationId: string;
-  function: 'addImageFragment' | 'updateFragment';
+  function: 'addFragment' | 'updateFragment';
   args: Step13RpcDiagnosticArgs;
 }
 
@@ -123,7 +123,7 @@ export function summariseStep13RpcRequest(
   }
 
   const fn = payload['function'];
-  if (fn !== 'addImageFragment' && fn !== 'updateFragment') {
+  if (fn !== 'addFragment' && fn !== 'updateFragment') {
     return null;
   }
 
@@ -299,7 +299,6 @@ export class Step13RpcDiagnostics {
 
     if (id !== undefined) fragment.id = id;
     if (pageId !== undefined) fragment.pageId = pageId;
-    if (typeof decoded['type'] === 'string') fragment.type = decoded['type'];
     if (year !== undefined) fragment.year = year;
     if (month !== undefined) fragment.month = month;
     if (day !== undefined) fragment.day = day;
@@ -344,7 +343,7 @@ export class Step13RpcDiagnostics {
   private enable(): void {
     try {
       window.sessionStorage.setItem(ENABLED_KEY, 'true');
-      console.info('[STEP13-RPC] diagnostics enabled; only addImageFragment/updateFragment redacted args are captured');
+      console.info('[STEP13-RPC] diagnostics enabled; only addFragment/updateFragment redacted args are captured');
     } catch (error) {
       console.error('[STEP13-RPC] could not enable diagnostics', error);
     }

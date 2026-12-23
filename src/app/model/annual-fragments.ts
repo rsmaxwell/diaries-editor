@@ -19,10 +19,10 @@ export function ownershipErrors(fragment: Fragment): string[] {
     if (fragment.marqueeId !== null && fragment.marqueeId !== undefined)
       problems.push('Annual Fragment must not have a Marquee');
   }
-  if (fragment.type === 'IMAGE' && !(Number.isSafeInteger(fragment.imageId) && (fragment.imageId as number) > 0))
-    problems.push('IMAGE Fragment must reference a Catalogue Image');
-  if (fragment.type === 'TEXT' && fragment.imageId !== null && fragment.imageId !== undefined)
-    problems.push('TEXT Fragment must not reference a Catalogue Image');
+  // 0093-CHG: one fragment kind; the Image reference is optional but must be positive when present.
+  if (fragment.imageId !== null && fragment.imageId !== undefined &&
+      !(Number.isSafeInteger(fragment.imageId) && fragment.imageId > 0))
+    problems.push('Catalogue Image ID must be a positive integer');
   return problems;
 }
 

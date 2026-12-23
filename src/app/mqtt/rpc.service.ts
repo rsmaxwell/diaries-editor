@@ -18,7 +18,7 @@ import { Signin, SigninReply, SigninRequest } from "../model/signin";
 import { Register, RegisterRequest } from "../model/register";
 import { Diary, UpdateDiaryRequest } from "../model/diary";
 import { RefreshTokenReply, RefreshTokenRequest } from "../model/refresh.token";
-import { AddFragmentRequest, AddImageFragmentRequest, DeleteFragmentRequest, Fragment, ImageFragment, LockFragmentRequest, NormaliseFragmentsRequest, UnlockFragmentRequest, UpdateFragmentRequest, UpdateImageFragmentRequest, UpdateImageLinkRequest } from "../model/fragment";
+import { AddFragmentRequest, DeleteFragmentRequest, Fragment, LockFragmentRequest, NormaliseFragmentsRequest, UnlockFragmentRequest, UpdateFragmentRequest, UpdateImageReferenceRequest, UpdateImageLinkRequest } from "../model/fragment";
 import { AddAnnualFragmentRequest, NormaliseAnnualFragmentsRequest } from "../model/annual-fragment-request";
 import { AnnualPlacement } from "../model/annual-fragments";
 import { AccessTokenService } from "../user/token/accessTokenService";
@@ -689,31 +689,6 @@ export class RpcService {
         );
     }
 
-    addImageFragment$(request: AddImageFragmentRequest): Observable<ImageFragment> {
-        return forkJoin({
-            cfg: this.configService.getConfig(),
-            client: this.mqtt.getConnection()
-        }).pipe(
-            switchMap(({ client }) => {
-                const replyTopic = Constants.replyTopic(this.mqtt.getClientId());
-
-                const payload = {
-                    function: 'addImageFragment',
-                    args: request
-                };
-
-                const deserialize = ReplyHandler.getBufferAsObject<ImageFragment>;
-
-                return this.authorisedRpcRequest<ImageFragment>(
-                    client,
-                    replyTopic,
-                    payload,
-                    deserialize
-                );
-            })
-        );
-    }
-
     /**
      * Ordinary Fragment edit. imageId is deliberately omitted so the responder
      * preserves any existing IMAGE reference.
@@ -739,11 +714,11 @@ export class RpcService {
     }
 
     /**
-     * Deliberate IMAGE-reference edit. This is the only client update API that
+     * Deliberate Image-reference edit (any fragment, 0093-CHG). This is the only client update API that
      * emits imageId: positive values attach/replace; null explicitly clears.
      */
-    updateImageFragment$(fragment: ImageFragment, imageId: number | null): Observable<number> {
-        const request = UpdateImageFragmentRequest.fromImageFragment(fragment, imageId);
+    updateImageReference$(fragment: Fragment, imageId: number | null): Observable<number> {
+        const request = UpdateImageReferenceRequest.forFragment(fragment, imageId);
 
         return this.trackedFragmentRpc$(fragment.id, false, generation => forkJoin({
             cfg: this.configService.getConfig(),
@@ -838,7 +813,7 @@ export class RpcService {
         ));
     }
 
-    updateImageLink$(fragment: ImageFragment, intent: { set: string } | { clear: true }): Observable<number> {
+    updateImageLink$(fragment: Fragment, intent: { set: string } | { clear: true }): Observable<number> {
         const request = new UpdateImageLinkRequest(fragment, intent);
         return this.trackedFragmentRpc$(fragment.id, false, generation => forkJoin({ cfg: this.configService.getConfig(), client: this.mqtt.getConnection() }).pipe(
             switchMap(({ client }) => {

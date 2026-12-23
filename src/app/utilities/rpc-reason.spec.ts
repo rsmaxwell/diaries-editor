@@ -15,9 +15,9 @@ const CATALOGUE_CODES = [
   'alreadyRegistered', 'registrationFailed',
   'fragmentNotFound', 'fragmentChanged', 'staleVersion', 'sequenceChanged', 'fragmentLocked', 'fragmentLockedElsewhere',
   'fragmentNotLocked', 'fragmentFieldFixed', 'fragmentDetailsInvalid', 'pageNotFound', 'idInvalid', 'textTooLong',
-  'sequenceInvalid', 'yearInvalid', 'dateInvalid', 'annualNoPage', 'datedNeedsPage', 'annualFragmentType',
+  'sequenceInvalid', 'yearInvalid', 'dateInvalid', 'annualNoPage', 'datedNeedsPage',
   'fragmentPublishFailed',
-  'imageNotFound', 'imageNameNotFound', 'imageRequired', 'imageNotAllowed', 'imageLinkInvalid', 'imageLinkConflict', 'imageLinkClearInvalid',
+  'imageNotFound', 'imageNameNotFound', 'imageLinkInvalid', 'imageLinkConflict', 'imageLinkClearInvalid', 'imageLinkRequiresImage',
   'marqueeGeometryInvalid', 'marqueeExists', 'marqueeMismatch', 'marqueeChanged', 'marqueeFragmentType',
   'storageUnavailable', 'pathInvalid', 'pathProtected', 'directoryNotEmpty', 'fileExists', 'fileSizeInvalid',
   'fileTypeUnsupported', 'uploadInvalid', 'imageFileMissing', 'imageReferenced', 'imageDeleteFailed',
@@ -28,7 +28,7 @@ const CATALOGUE_CODES = [
 
 describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
   it('has English text for every catalogue code and nothing else', () => {
-    expect(CATALOGUE_CODES.length).toBe(85);
+    expect(CATALOGUE_CODES.length).toBe(83); // 0093-CHG retired three type reasons, added imageLinkRequiresImage
     expect(Object.keys(REASON_MESSAGES).sort()).toEqual([...CATALOGUE_CODES].sort());
   });
 

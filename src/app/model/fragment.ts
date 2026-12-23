@@ -1,8 +1,9 @@
 
-/** MARQUEE remains a wire-level legacy value until the coordinated migration. */
-export type FragmentType = 'TEXT' | 'IMAGE' | 'MARQUEE';
+/**
+ * 0093-CHG: there is one kind of fragment. Any fragment may have text, a
+ * Marquee (DATED only), a catalogue Image and an external image link.
+ */
 export type FragmentPlacement = 'PREAMBLE' | 'DATED' | 'EPILOGUE';
-export type ContentFragmentType = 'TEXT' | 'IMAGE';
 
 export interface Fragment {
   id: number;
@@ -11,7 +12,6 @@ export interface Fragment {
   diaryId?: number | null;
   /** Absent in old retained messages; absence means DATED. */
   placement?: FragmentPlacement | null;
-  type?: FragmentType | null;
   imageId?: number | null;
   /** Fragment-owned external destination, independent of the catalogue Image. */
   imageLinkUrl?: string | null;
@@ -26,31 +26,16 @@ export interface Fragment {
   lock?: EditLockInfo | null;
 }
 
-/** Historical name kept for legacy editor callers until the complete UI migration. */
-export type MarqueeFragment = Fragment & { type?: 'MARQUEE' | 'TEXT' | null };
-export type ImageFragment = Fragment & { type: 'IMAGE' };
 export type PageOwnedFragment = Fragment & { pageId: number };
 
-/** Null/absent type is the documented rolling-migration MARQUEE fallback. */
-export function effectiveFragmentType(fragment: Fragment): FragmentType {
-  return fragment.type ?? 'MARQUEE';
-}
-
-export function isMarqueeFragment(fragment: Fragment | null | undefined): fragment is MarqueeFragment {
-  return !!fragment && (effectiveFragmentType(fragment) === 'MARQUEE' || effectiveFragmentType(fragment) === 'TEXT');
-}
-
-/** Content semantics independent of the historic wire-level MARQUEE spelling. */
-export function contentFragmentType(fragment: Fragment): ContentFragmentType {
-  return effectiveFragmentType(fragment) === 'IMAGE' ? 'IMAGE' : 'TEXT';
+/** True when the fragment shows an image: a catalogue Image or a safe external link. */
+export function hasImage(fragment: Fragment | null | undefined): boolean {
+  return !!fragment && ((Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0)
+    || safeImageLinkUrl(fragment.imageLinkUrl) !== null);
 }
 
 export function fragmentPlacement(fragment: Fragment): FragmentPlacement {
   return fragment.placement ?? 'DATED';
-}
-
-export function isImageFragment(fragment: Fragment | null | undefined): fragment is ImageFragment {
-  return !!fragment && fragment.type === 'IMAGE';
 }
 
 export function hasAuthoritativePage(fragment: Fragment | null | undefined): fragment is PageOwnedFragment {
@@ -65,55 +50,69 @@ export class NormaliseFragmentsRequest {
   ) { };
 }
 
-export class AddFragmentRequest {
-  constructor(
-    public pageId: number,
-    public year: number,
-    public month: number,
-    public day: number,
-    public sequence: number,
-    public text: string,
-    public x: number,
-    public y: number,
-    public width: number,
-    public height: number
-  ) { }
-}
-
 /**
- * Creates an IMAGE Fragment. Fragment identity fields (`id`, `type` and
- * `marqueeId`) are deliberately server-authoritative and are therefore not
- * part of this request model.
- *
- * `imageId` is optional to match the responder contract. When it is omitted,
- * JSON serialization omits the property entirely; explicit `null` is retained.
+ * Creates a DATED fragment (0093-CHG: the only creation RPC). The Marquee
+ * (all four of x, y, width, height), the catalogue Image and the image link are
+ * each optional; absent values are omitted from the JSON entirely.
  */
-export class AddImageFragmentRequest {
+export class AddFragmentRequest {
+  declare public pageId: number;
+  declare public year: number;
+  declare public month: number;
+  declare public day: number;
+  declare public sequence: number;
+  declare public text: string;
+  declare public x?: number;
+  declare public y?: number;
+  declare public width?: number;
+  declare public height?: number;
   declare public imageId?: number | null;
   declare public imageLinkUrl?: string;
 
   constructor(
-    public pageId: number,
-    public year: number,
-    public month: number,
-    public day: number,
-    public sequence: number,
-    public text: string,
-    imageId?: number | null,
-    imageLinkUrl?: string
+    pageId: number,
+    year: number,
+    month: number,
+    day: number,
+    sequence: number,
+    text: string,
+    x?: number,
+    y?: number,
+    width?: number,
+    height?: number
   ) {
-    if (imageId !== undefined) {
-      this.imageId = imageId;
+    this.pageId = pageId;
+    this.year = year;
+    this.month = month;
+    this.day = day;
+    this.sequence = sequence;
+    this.text = text;
+    if (x !== undefined || y !== undefined || width !== undefined || height !== undefined) {
+      if (x === undefined || y === undefined || width === undefined || height === undefined) {
+        throw new Error('A Marquee needs x, y, width and height');
+      }
+      this.x = x;
+      this.y = y;
+      this.width = width;
+      this.height = height;
     }
-    if (imageLinkUrl !== undefined) {
-      this.imageLinkUrl = requireSafeImageLinkUrl(imageLinkUrl);
-    }
+  }
+
+  /** A fragment without a Marquee, optionally with an Image and a link. */
+  static withoutMarquee(
+    pageId: number, year: number, month: number, day: number, sequence: number, text: string,
+    imageId?: number | null, imageLinkUrl?: string
+  ): AddFragmentRequest {
+    const request = new AddFragmentRequest(pageId, year, month, day, sequence, text);
+    if (imageId !== undefined) request.imageId = imageId;
+    if (imageLinkUrl !== undefined) request.imageLinkUrl = requireSafeImageLinkUrl(imageLinkUrl);
+    return request;
   }
 }
 
 /**
  * Ordinary Fragment update request. Fragment relationship/identity fields are
- * deliberately omitted: `pageId`, `type`, `marqueeId` and `imageId` remain
+ * deliberately omitted: `pageId`, `marqueeId` and `imageId` remain
  * responder-authoritative. Null relationship fields are deliberately omitted;
  * serialising them breaks mqtt-rpc Request's Map.copyOf(args).
  *
@@ -165,7 +164,7 @@ export class UpdateFragmentRequest {
 }
 
 /**
- * Deliberate Image-reference mutation for an existing IMAGE Fragment.
+ * Deliberate Image-reference mutation for an existing Fragment (any fragment, 0093-CHG).
  *
  * This request is intentionally separate from UpdateFragmentRequest so an
  * ordinary text/date/sequence update cannot accidentally become Image
@@ -173,7 +172,7 @@ export class UpdateFragmentRequest {
  * it. The preserve state is represented by using UpdateFragmentRequest instead
  * and therefore omitting imageId entirely.
  */
-export class UpdateImageFragmentRequest extends UpdateFragmentRequest {
+export class UpdateImageReferenceRequest extends UpdateFragmentRequest {
   private constructor(
     id: number,
     year: number,
@@ -187,16 +186,12 @@ export class UpdateImageFragmentRequest extends UpdateFragmentRequest {
     super(id, year, month, day, sequence, version, text);
   }
 
-  static fromImageFragment(fragment: ImageFragment, imageId: number | null): UpdateImageFragmentRequest {
-    if (fragment.type !== 'IMAGE') {
-      throw new Error('Only an IMAGE Fragment can change its Image reference');
-    }
-
+  static forFragment(fragment: Fragment, imageId: number | null): UpdateImageReferenceRequest {
     if (imageId !== null && (!Number.isInteger(imageId) || imageId <= 0)) {
       throw new Error('Image id must be a positive integer or null');
     }
 
-    return new UpdateImageFragmentRequest(
+    return new UpdateImageReferenceRequest(
       fragment.id,
       fragment.year,
       fragment.month,
@@ -214,10 +209,9 @@ export class UpdateImageLinkRequest extends UpdateFragmentRequest {
   readonly imageLinkUrl?: string;
   readonly clearImageLinkUrl?: true;
 
-  constructor(fragment: ImageFragment, intent: { set: string } | { clear: true }) {
+  constructor(fragment: Fragment, intent: { set: string } | { clear: true }) {
     super(fragment.id, fragment.year, fragment.month, fragment.day,
       fragment.sequence, fragment.version, fragment.text);
-    if (fragment.type !== 'IMAGE') throw new Error('Only IMAGE fragments may have a link');
     if ('set' in intent) this.imageLinkUrl = requireSafeImageLinkUrl(intent.set);
     else this.clearImageLinkUrl = true;
   }

@@ -132,24 +132,22 @@ export const REASON_MESSAGES: Record<string, ReasonText> = {
   dateInvalid: { text: '{0} is not a valid date.' },
   annualNoPage: { text: 'A preamble or epilogue fragment belongs to a year, not to a page, date or diary.' },
   datedNeedsPage: { text: 'A dated fragment must belong to a page.' },
-  annualFragmentType: { text: 'A preamble or epilogue fragment must be text or an image.' },
   fragmentPublishFailed: { text: 'Fragment {0} was saved but could not be published. Do not add it again; ask an administrator.' },
 
   // B5 Images on fragments, and image links
   imageNotFound: { text: 'Image {0} could not be found. Refresh and try again.' },
   imageNameNotFound: { text: "Image '{0}' could not be found. Refresh and try again." },
-  imageRequired: { text: 'An image fragment needs an image.' },
-  imageNotAllowed: { text: 'Only image fragments can have an image or an image link.' },
   imageLinkInvalid: { text: 'The image link is not a valid web address.' },
   imageLinkConflict: { text: 'Set the image link or clear it, not both.' },
   imageLinkClearInvalid: { text: 'The request to clear the image link is not valid.' },
+  imageLinkRequiresImage: { text: 'A link needs an image. Select an image first.' },
 
   // B6 Marquees
   marqueeGeometryInvalid: { text: "The marquee's position or size is not valid." },
   marqueeExists: { text: 'Fragment {0} already has a marquee.' },
   marqueeMismatch: { text: 'The marquee and its fragment are not on the same page. Refresh and try again.' },
   marqueeChanged: { text: 'The marquee on fragment {0} was changed by someone else. Refresh and try again.' },
-  marqueeFragmentType: { text: 'Only image or marquee fragments can have a marquee.' },
+  marqueeFragmentType: { text: 'A preamble or epilogue fragment cannot have a marquee.' },
 
   // B7 Files and the image catalogue
   storageUnavailable: { text: 'File storage is not available. Please try again later.' },

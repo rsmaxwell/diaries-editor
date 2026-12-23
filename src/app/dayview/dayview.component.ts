@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
 import { catchError, combineLatest, from, map, Observable, of, shareReplay, startWith, Subject, take, takeUntil } from 'rxjs';
 import { ModelContext } from '../model/model-context';
-import { effectiveFragmentType, Fragment, hasAuthoritativePage, safeImageLinkUrl } from '../model/fragment';
+import { Fragment, hasAuthoritativePage, safeImageLinkUrl } from '../model/fragment';
 import { CatalogueImage } from '../model/image';
 import { CommonModule } from '@angular/common';
 import { DateFormatter } from '../utilities/DateFormatter';
@@ -141,24 +141,16 @@ export class DayviewComponent implements OnInit, OnDestroy {
   }
 
 
-  fragmentTypeLabel(fragment: Fragment): 'TEXT' | 'MARQUEE' | 'IMAGE' {
-    return effectiveFragmentType(fragment);
-  }
-
+  /** 0093-CHG: one fragment kind; label only what the fragment holds. */
   imageReferenceLabel(fragment: Fragment): string | null {
-    if (effectiveFragmentType(fragment) !== 'IMAGE') {
-      return null;
-    }
-
     return Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0
       ? `Image ID: ${fragment.imageId}`
-      : 'No Image selected';
+      : null;
   }
 
   /** Resolve each day-list IMAGE independently of the selected editor fragment. */
   imagePreview$(fragment: Fragment): Observable<ReaderImagePreview> | null {
-    if (effectiveFragmentType(fragment) !== 'IMAGE' ||
-        !Number.isInteger(fragment.imageId) || (fragment.imageId as number) <= 0) {
+    if (!Number.isInteger(fragment.imageId) || (fragment.imageId as number) <= 0) {
       return null;
     }
 
@@ -187,9 +179,7 @@ export class DayviewComponent implements OnInit, OnDestroy {
   }
 
   safeExternalImageLink(fragment: Fragment): string | null {
-    return effectiveFragmentType(fragment) === 'IMAGE'
-      ? safeImageLinkUrl(fragment.imageLinkUrl)
-      : null;
+    return safeImageLinkUrl(fragment.imageLinkUrl);
   }
 
   /** error handler */

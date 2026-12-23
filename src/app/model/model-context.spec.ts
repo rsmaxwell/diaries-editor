@@ -8,7 +8,6 @@ describe('ModelContext fragment marquee relationship', () => {
   const fragment = (overrides: Partial<Fragment> = {}): Fragment => ({
     id: 10,
     pageId: 20,
-    type: 'MARQUEE',
     marqueeId: 30,
     year: 1830,
     month: 1,
@@ -35,7 +34,7 @@ describe('ModelContext fragment marquee relationship', () => {
   });
 
   it('accepts a matching IMAGE marquee but rejects unresolved pages', () => {
-    expect(matchingMarqueeForFragment(fragment({ type: 'IMAGE', marqueeId: null }), [marquee()])?.id).toBe(30);
+    expect(matchingMarqueeForFragment(fragment({ marqueeId: null }), [marquee()])?.id).toBe(30);
     expect(matchingMarqueeForFragment(fragment({ pageId: null }), [marquee()])).toBeNull();
   });
 
@@ -94,7 +93,6 @@ describe('ModelContext Fragment-to-Marquee synchronization lifecycle', () => {
   const marqueeFragment: Fragment = {
     id: 10,
     pageId: 20,
-    type: 'MARQUEE',
     marqueeId: 30,
     year: 1830,
     month: 1,
@@ -107,7 +105,6 @@ describe('ModelContext Fragment-to-Marquee synchronization lifecycle', () => {
   const imageFragment: Fragment = {
     ...marqueeFragment,
     id: 11,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     text: 'image fragment'
@@ -213,7 +210,6 @@ describe('ModelContext retained Image relationship', () => {
   const imageFragment = (overrides: Partial<Fragment> = {}): Fragment => ({
     id: 10,
     pageId: 20,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -296,7 +292,7 @@ describe('ModelContext retained Image relationship', () => {
     const subscription = context.selectedImage$.subscribe(value => values.push(value));
 
     context.setFragmentId(10);
-    liveObjectService.emit('diaries/fragments/10', imageFragment({ type: 'MARQUEE', imageId: 101 }));
+    liveObjectService.emit('diaries/fragments/10', imageFragment({ imageId: 101 }));
     expect(values.at(-1)).toBeNull();
 
     liveObjectService.emit('diaries/fragments/10', imageFragment({ imageId: null }));

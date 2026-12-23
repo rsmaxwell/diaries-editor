@@ -5,7 +5,7 @@ import { catchError, combineLatest, distinctUntilChanged, from, map, Observable,
 
 import { ConfigService } from '../config/config.service';
 import { CatalogueImage } from '../model/image';
-import { Fragment, isImageFragment, safeImageLinkUrl } from '../model/fragment';
+import { Fragment, hasAuthoritativePage, safeImageLinkUrl } from '../model/fragment';
 import { ModelContext } from '../model/model-context';
 import { Marquee } from '../model/marquee';
 import { buildCatalogueImageUrl } from '../utilities/catalogue-image-url';
@@ -104,7 +104,8 @@ export class ImageFragmentReferenceComponent {
     canClear: boolean,
     mutationInFlight: boolean
   ): ImageFragmentReferenceViewModel | null {
-    if (!isImageFragment(fragment)) {
+    // 0093-CHG: one fragment kind; every page fragment may have an Image and a link.
+    if (!hasAuthoritativePage(fragment)) {
       return null;
     }
 

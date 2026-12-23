@@ -1,19 +1,9 @@
-import {
-  AddImageFragmentRequest,
-  effectiveFragmentType,
-  Fragment,
-  ImageFragment,
-  hasAuthoritativePage,
-  isMarqueeFragment,
-  UpdateFragmentRequest,
-  UpdateImageFragmentRequest
-} from './fragment';
+import { AddFragmentRequest, Fragment, hasAuthoritativePage, hasImage, UpdateFragmentRequest, UpdateImageReferenceRequest } from './fragment';
 
 describe('Fragment compatibility helpers', () => {
   const fragment = (overrides: Partial<Fragment> = {}): Fragment => ({
     id: 1,
     pageId: 2,
-    type: 'MARQUEE',
     imageId: null,
     marqueeId: 3,
     year: 1830,
@@ -25,15 +15,24 @@ describe('Fragment compatibility helpers', () => {
     ...overrides
   });
 
-  it('treats a null or absent migration type as legacy MARQUEE', () => {
-    expect(effectiveFragmentType(fragment({ type: null }))).toBe('MARQUEE');
-    expect(effectiveFragmentType(fragment({ type: undefined }))).toBe('MARQUEE');
-    expect(isMarqueeFragment(fragment({ type: null }))).toBeTrue();
+  it('reports an image from a catalogue Image or a safe link (0093-CHG: no fragment type)', () => {
+    expect(hasImage(fragment())).toBeFalse();
+    expect(hasImage(fragment({ imageId: 91 }))).toBeTrue();
+    expect(hasImage(fragment({ imageLinkUrl: 'https://example.test/a' }))).toBeTrue();
+    expect(hasImage(fragment({ imageLinkUrl: 'javascript:alert(1)' }))).toBeFalse();
+    expect(hasImage(null)).toBeFalse();
   });
 
-  it('does not treat an explicit IMAGE as a MARQUEE', () => {
-    expect(effectiveFragmentType(fragment({ type: 'IMAGE' }))).toBe('IMAGE');
-    expect(isMarqueeFragment(fragment({ type: 'IMAGE' }))).toBeFalse();
+  it('sends Marquee geometry all-or-nothing on addFragment (0093-CHG)', () => {
+    const marquee = new AddFragmentRequest(2, 1830, 1, 1, 2, '', 10, 20, 40, 50);
+    expect(JSON.parse(JSON.stringify(marquee))).toEqual({
+      pageId: 2, year: 1830, month: 1, day: 1, sequence: 2, text: '', x: 10, y: 20, width: 40, height: 50
+    });
+    expect(() => new AddFragmentRequest(2, 1830, 1, 1, 2, '', 10, 20)).toThrow();
+    const linked = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, '', undefined, 'https://example.test/a');
+    expect(JSON.parse(JSON.stringify(linked))).toEqual({
+      pageId: 2, year: 1830, month: 1, day: 1, sequence: 2, text: '', imageLinkUrl: 'https://example.test/a'
+    });
   });
 
   it('accepts only positive integer page ownership', () => {
@@ -44,8 +43,8 @@ describe('Fragment compatibility helpers', () => {
   });
 
 
-  it('serializes addImageFragment identity as server-authoritative', () => {
-    const withImage = new AddImageFragmentRequest(2, 1830, 1, 1, 2, 'image text', 91);
+  it('serializes addFragment identity as server-authoritative', () => {
+    const withImage = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, 'image text', 91);
     expect(JSON.parse(JSON.stringify(withImage))).toEqual({
       pageId: 2,
       year: 1830,
@@ -59,17 +58,16 @@ describe('Fragment compatibility helpers', () => {
     expect(Object.hasOwn(withImage, 'type')).toBeFalse();
     expect(Object.hasOwn(withImage, 'marqueeId')).toBeFalse();
 
-    const omitted = new AddImageFragmentRequest(2, 1830, 1, 1, 2, 'image text');
+    const omitted = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, 'image text');
     expect(Object.hasOwn(omitted, 'imageId')).toBeFalse();
 
-    const cleared = new AddImageFragmentRequest(2, 1830, 1, 1, 2, 'image text', null);
+    const cleared = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, 'image text', null);
     expect(Object.hasOwn(cleared, 'imageId')).toBeTrue();
     expect(cleared.imageId).toBeNull();
   });
 
   it('keeps ordinary updateFragment requests free of Image identity fields', () => {
     const request = UpdateFragmentRequest.fromFragment(fragment({
-      type: 'IMAGE',
       imageId: 91,
       marqueeId: null,
       lock: {
@@ -128,12 +126,11 @@ describe('Fragment compatibility helpers', () => {
 
   it('serializes deliberate IMAGE reference replacement with a positive imageId', () => {
     const imageFragment = fragment({
-      type: 'IMAGE',
       imageId: 91,
       marqueeId: null
-    }) as ImageFragment;
+    }) as Fragment;
 
-    const request = UpdateImageFragmentRequest.fromImageFragment(imageFragment, 102);
+    const request = UpdateImageReferenceRequest.forFragment(imageFragment, 102);
 
     expect(JSON.parse(JSON.stringify(request))).toEqual({
       id: 1,
@@ -152,12 +149,11 @@ describe('Fragment compatibility helpers', () => {
 
   it('serializes deliberate IMAGE reference clear with explicit null', () => {
     const imageFragment = fragment({
-      type: 'IMAGE',
       imageId: 91,
       marqueeId: null
-    }) as ImageFragment;
+    }) as Fragment;
 
-    const request = UpdateImageFragmentRequest.fromImageFragment(imageFragment, null);
+    const request = UpdateImageReferenceRequest.forFragment(imageFragment, null);
 
     expect(Object.hasOwn(request, 'marqueeId')).toBeFalse();
     expect(Object.hasOwn(request, 'imageId')).toBeTrue();
@@ -165,20 +161,19 @@ describe('Fragment compatibility helpers', () => {
     expect(JSON.parse(JSON.stringify(request)).imageId).toBeNull();
   });
 
-  it('rejects cross-type or invalid Image-reference mutation requests before RPC', () => {
-    expect(() => UpdateImageFragmentRequest.fromImageFragment(
-      fragment({ type: 'MARQUEE', imageId: null, marqueeId: 3 }) as unknown as ImageFragment,
+  it('allows any fragment to gain an Image but rejects invalid Image IDs before RPC (0093-CHG)', () => {
+    expect(JSON.parse(JSON.stringify(UpdateImageReferenceRequest.forFragment(
+      fragment({ imageId: null, marqueeId: 3 }),
       102
-    )).toThrowError(/Only an IMAGE Fragment/);
+    ))).imageId).toBe(102);
 
     const imageFragment = fragment({
-      type: 'IMAGE',
       imageId: 91,
       marqueeId: null
-    }) as ImageFragment;
+    }) as Fragment;
 
-    expect(() => UpdateImageFragmentRequest.fromImageFragment(imageFragment, 0)).toThrowError(/positive integer/);
-    expect(() => UpdateImageFragmentRequest.fromImageFragment(imageFragment, 1.5)).toThrowError(/positive integer/);
+    expect(() => UpdateImageReferenceRequest.forFragment(imageFragment, 0)).toThrowError(/positive integer/);
+    expect(() => UpdateImageReferenceRequest.forFragment(imageFragment, 1.5)).toThrowError(/positive integer/);
   });
 
 });

@@ -11,7 +11,7 @@ import { ImageFragmentReferenceComponent } from './image-fragment-reference.comp
 describe('ImageFragmentReferenceComponent accessibility/action state', () => {
   let fixture: ComponentFixture<ImageFragmentReferenceComponent>;
   const fragment: Fragment = {
-    id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+    id: 84, pageId: 22, imageId: 101, marqueeId: null,
     year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
   };
   const image: CatalogueImage = {
@@ -60,6 +60,20 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
     expect(fixture.nativeElement.querySelector('label[for="image-fragment-link-url"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[type="url"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Show on source page');
+  });
+
+  it('offers the link only when the fragment has an Image (0093-CHG)', async () => {
+    selectedFragment$.next({ ...fragment, imageId: null });
+    selectedImage$.next(null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input[type="url"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Save link');
+    expect(fixture.nativeElement.textContent).not.toContain('Clear link');
+    expect(fixture.nativeElement.textContent).toContain('Show on source page');
+    selectedFragment$.next(fragment);
+    selectedImage$.next(image);
   });
 
   it('disables both actions and exposes polite busy state during a mutation workflow', async () => {

@@ -9,7 +9,7 @@ import { Observable, Subject } from 'rxjs';
 export type FragmentCommand =
   | { kind: 'add' }
   | { kind: 'delete' }
-  | { kind: 'addImageFragment' }
+  | { kind: 'addFragment' }
   | { kind: 'createMarquee' }
   | { kind: 'editMarquee' }
   | { kind: 'deleteMarquee' }

@@ -6,11 +6,10 @@ import { Rectangle } from '../utilities/rectangle';
 import { FragmentComponent } from './fragment.component';
 import { ImageViewerComponent } from './image-viewer/image-viewer.component';
 
-describe('MARQUEE Fragment compatibility after ImageFragment authoring', () => {
+describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
   const fragment: Fragment = {
     id: 33,
     pageId: 22,
-    type: 'MARQUEE',
     imageId: null,
     marqueeId: 44,
     year: 1830,
@@ -33,8 +32,7 @@ describe('MARQUEE Fragment compatibility after ImageFragment authoring', () => {
       text: ''
     };
     const rpcService = {
-      addFragment$: jasmine.createSpy('addFragment$').and.returnValue(of(created)),
-      addImageFragment$: jasmine.createSpy('addImageFragment$')
+      addFragment$: jasmine.createSpy('addFragment$').and.returnValue(of(created))
     };
     const modelContext = {
       selectedFragment$: new BehaviorSubject<Fragment | null>(fragment),
@@ -62,7 +60,6 @@ describe('MARQUEE Fragment compatibility after ImageFragment authoring', () => {
     await Promise.resolve();
 
     expect(rpcService.addFragment$).toHaveBeenCalledTimes(1);
-    expect(rpcService.addImageFragment$).not.toHaveBeenCalled();
     const request = rpcService.addFragment$.calls.mostRecent().args[0] as AddFragmentRequest;
     expect(request.pageId).toBe(22);
     expect(request.year).toBe(1830);
@@ -85,7 +82,7 @@ describe('MARQUEE Fragment compatibility after ImageFragment authoring', () => {
       selectedMarquee$,
       toggleEditMarqueeMode: jasmine.createSpy('toggleEditMarqueeMode')
     };
-    const rpcService = { updateImageFragment$: jasmine.createSpy('updateImageFragment$') };
+    const rpcService = { updateImageReference$: jasmine.createSpy('updateImageReference$') };
 
     const component = new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
@@ -103,7 +100,7 @@ describe('MARQUEE Fragment compatibility after ImageFragment authoring', () => {
     await component.onEditMarqueeClick();
 
     expect(modelContext.toggleEditMarqueeMode).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('keeps existing MARQUEE Fragment deletion on deleteFragment and never cascades to deleteImage', async () => {

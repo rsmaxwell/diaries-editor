@@ -13,7 +13,7 @@ describe('AnnualEditorComponent (0054)', () => {
   });
   const fragment = (overrides: Partial<Fragment> = {}): Fragment => ({
     id: 54, diaryId: null, year: 1830, month: null, day: null, placement: 'PREAMBLE',
-    type: 'TEXT', text: '<p>Original</p>', sequence: 1, version: 2,
+    text: '<p>Original</p>', sequence: 1, version: 2,
     ...overrides
   } as Fragment);
 
@@ -313,18 +313,65 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(choose).not.toHaveBeenCalled();
   });
 
-  it('refuses to silently discard an inactive annual draft when saving', async () => {
-    const coordinator = new EditorSignOutService();
-    const { component, rpc } = fixture(coordinator);
-    component.newType = 'IMAGE';
+  it('saves a draft with text, an Image and a link together as one fragment (0093-CHG)', async () => {
+    const { component, rpc } = fixture();
     component.newImageId = 12;
-    component.newText = '<p>Other draft</p>';
-    const end = jasmine.createSpy('end');
-    await expectAsync(coordinator.signOut(async () => 'save', end)).toBeRejected();
-    expect(component.newText).toBe('<p>Other draft</p>');
-    expect(component.signOutSuspended).toBeFalse();
-    expect(rpc.addAnnualFragment$).not.toHaveBeenCalled();
-    expect(end).not.toHaveBeenCalled();
+    component.newImageLinkUrl = 'https://example.test/a';
+    component.newText = '<p>Caption</p>';
+    expect(await component.add()).toBeTrue();
+    const request = rpc.addAnnualFragment$.calls.mostRecent().args[0];
+    expect(request.text).toBe('<p>Caption</p>');
+    expect(request.imageId).toBe(12);
+    expect(request.imageLinkUrl).toBe('https://example.test/a');
+    expect(JSON.stringify(request)).not.toContain('"type"');
+  });
+
+  it('chooses the new fragment Image from the catalogue dialog (0093-CHG)', async () => {
+    const { component, rpc } = fixture();
+    component.diaryName = 'diary-1828';
+    const closed = new Subject<any>();
+    const open = jasmine.createSpy('open').and.returnValue({ closed });
+    (component as any).dialog = { open };
+    const choosing = component.chooseNewImage();
+    const config = open.calls.mostRecent().args[1];
+    expect(config.data.selectionMode).toBe('catalogue-image');
+    expect(config.data.select).toBeTrue();
+    expect(config.data.path$.value).toBe('/diary-1828/images');
+    closed.next({ url: 'u', name: 'img.png', imageId: 34, relativePath: 'images/img.png' });
+    closed.complete();
+    await choosing;
+    expect(component.newImageId).toBe(34);
+    expect(component.newImageLabel).toBe('images/img.png');
+    expect(component.hasNewDraft()).toBeTrue();
+    component.newText = '<p>With image</p>';
+    expect(await component.add()).toBeTrue();
+    expect(rpc.addAnnualFragment$.calls.mostRecent().args[0].imageId).toBe(34);
+    expect(component.newImageId).toBeNull();
+    expect(component.newImageLabel).toBe('');
+  });
+
+  it('keeps the draft Image when the catalogue dialog is cancelled or returns a non-catalogued file', async () => {
+    const { component, alerts } = fixture();
+    component.newImageId = 7;
+    component.newImageLabel = 'images/seven.png';
+    const cancelled = new Subject<any>();
+    (component as any).dialog = { open: () => ({ closed: cancelled }) };
+    const first = component.chooseNewImage();
+    cancelled.next(undefined); cancelled.complete();
+    await first;
+    expect(component.newImageId).toBe(7);
+    const plainFile = new Subject<any>();
+    (component as any).dialog = { open: () => ({ closed: plainFile }) };
+    const second = component.chooseNewImage();
+    plainFile.next({ url: 'u', name: 'notes.txt' }); plainFile.complete();
+    await second;
+    expect(component.newImageId).toBe(7);
+    expect(alerts.error).toHaveBeenCalledWith('The selected file is not a catalogued Image.');
+    component.newImageLinkUrl = 'https://example.test/map';
+    component.clearNewImage();
+    expect(component.newImageId).toBeNull();
+    expect(component.newImageLabel).toBe('');
+    expect(component.newImageLinkUrl).toBe('');
   });
 
   it('does not move a new annual draft to another inferred year', () => {

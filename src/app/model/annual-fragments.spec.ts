@@ -1,10 +1,9 @@
-import { Fragment, contentFragmentType, isMarqueeFragment } from './fragment';
+import { Fragment } from './fragment';
 import { annualTopicFilter, orderedAnnualFragments, ownershipErrors } from './annual-fragments';
 
 describe('0029 annual Fragment contract', () => {
   const sample = (patch: Partial<Fragment> = {}): Fragment => ({
-    id: 1, diaryId: null, pageId: null, placement: 'PREAMBLE', type: 'TEXT',
-    imageId: null, marqueeId: null, year: 1832, month: null as any, day: null as any,
+    id: 1, diaryId: null, pageId: null, placement: 'PREAMBLE', imageId: null, marqueeId: null, year: 1832, month: null as any, day: null as any,
     sequence: 2, version: 0, text: '<p>Introduction</p>', ...patch
   });
   it('validates annual ownership without inventing a Page', () => {
@@ -13,16 +12,12 @@ describe('0029 annual Fragment contract', () => {
     expect(ownershipErrors(sample({ diaryId: 4 }))).toContain('Annual Fragment must not belong to a Diary');
     expect(ownershipErrors(sample({ marqueeId: 15 }))).toContain('Annual Fragment must not have a Marquee');
   });
-  it('validates ordinary Page ownership and IMAGE references', () => {
+  it('validates ordinary Page ownership and optional Image references (0093-CHG)', () => {
     expect(ownershipErrors(sample({ placement: 'DATED', pageId: 972, diaryId: null, month: 1, day: 1 }))).toEqual([]);
     expect(ownershipErrors(sample({ placement: 'DATED' }))).toContain('DATED Fragment requires a valid Page');
-    expect(ownershipErrors(sample({ type: 'IMAGE', imageId: null }))).toContain('IMAGE Fragment must reference a Catalogue Image');
-    expect(ownershipErrors(sample({ type: 'IMAGE', imageId: 85 }))).toEqual([]);
-  });
-  it('keeps TEXT and old MARQUEE content semantically equivalent', () => {
-    expect(contentFragmentType(sample())).toBe('TEXT');
-    expect(contentFragmentType(sample({ type: 'MARQUEE' }))).toBe('TEXT');
-    expect(isMarqueeFragment(sample({ type: 'TEXT' }))).toBeTrue();
+    expect(ownershipErrors(sample({ imageId: null }))).toEqual([]);
+    expect(ownershipErrors(sample({ imageId: 85 }))).toEqual([]);
+    expect(ownershipErrors(sample({ imageId: 0 }))).toContain('Catalogue Image ID must be a positive integer');
   });
   it('creates diary-scoped annual MQTT filters', () => {
     expect(annualTopicFilter(1832, 'PREAMBLE')).toBe('diaries/years/1832/preamble/+');

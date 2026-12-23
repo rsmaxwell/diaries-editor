@@ -148,7 +148,6 @@ describe('ImageViewerComponent mixed Fragment deletion', () => {
   const imageFragment: Fragment = {
     id: 84,
     pageId: 22,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -207,7 +206,7 @@ describe('ImageViewerComponent mixed Fragment deletion', () => {
     expect(h.modelContext.setFragmentId).toHaveBeenCalledOnceWith(null);
     expect(h.router.navigate).toHaveBeenCalledOnceWith(['/diary', 11, 22]);
     expect(h.alertService.info).toHaveBeenCalledWith(
-      'Image Fragment 84 deleted. Catalogued Image 101 and its file were kept.'
+      'Fragment 84 deleted. Catalogued Image 101 and its file were kept.'
     );
   });
 

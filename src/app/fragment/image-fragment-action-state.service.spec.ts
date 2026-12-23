@@ -5,11 +5,11 @@ import { ImageFragmentActionStateService } from './image-fragment-action-state.s
 
 describe('ImageFragmentActionStateService', () => {
   const marquee: Fragment = {
-    id: 33, pageId: 22, type: 'MARQUEE', imageId: null, marqueeId: 44,
+    id: 33, pageId: 22, imageId: null, marqueeId: 44,
     year: 1830, month: 2, day: 3, sequence: 1000, version: 0, text: ''
   };
   const image: Fragment = {
-    id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+    id: 84, pageId: 22, imageId: 101, marqueeId: null,
     year: 1830, month: 2, day: 3, sequence: 1500, version: 0, text: ''
   };
 
@@ -25,7 +25,7 @@ describe('ImageFragmentActionStateService', () => {
     return { service, selectedFragment$, selectedPage$, selectedDiary$ };
   }
 
-  it('derives selected IMAGE and attached-Image state from retained Fragment truth', () => {
+  it('derives image-action applicability and attached-Image state from retained Fragment truth', () => {
     const h = createHarness(image);
     let selectedIsImage = false;
     let selectedHasImage = false;
@@ -44,7 +44,10 @@ describe('ImageFragmentActionStateService', () => {
       h.selectedFragment$.next({ ...image, imageId: null });
       expect(selectedHasImage).toBeFalse();
 
+      // 0093-CHG: image actions apply to any page fragment, with or without an Image.
       h.selectedFragment$.next(marquee);
+      expect(selectedIsImage).toBeTrue();
+      h.selectedFragment$.next(null);
       expect(selectedIsImage).toBeFalse();
     } finally {
       subscriptions.forEach(subscription => subscription.unsubscribe());

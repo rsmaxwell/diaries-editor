@@ -5,7 +5,7 @@ import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { asapScheduler, combineLatest, distinctUntilChanged, map, Observable, observeOn, startWith } from 'rxjs';
 
-import { Fragment, hasAuthoritativePage, isImageFragment, isMarqueeFragment } from '../model/fragment';
+import { Fragment, hasAuthoritativePage } from '../model/fragment';
 import { Marquee } from '../model/marquee';
 import { ModelContext } from '../model/model-context';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
@@ -33,8 +33,7 @@ function registerIcons(registry: MatIconRegistry, sanitizer: DomSanitizer): void
 }
 
 function hasConsistentMarquee(fragment: Fragment | null, marquee: Marquee | null): boolean {
-  return (isMarqueeFragment(fragment) || isImageFragment(fragment)) &&
-    hasAuthoritativePage(fragment) &&
+  return hasAuthoritativePage(fragment) &&
     !!marquee &&
     marquee.fragmentId === fragment.id &&
     marquee.pageId === fragment.pageId;
@@ -107,8 +106,7 @@ export class SourceActionsComponent {
       modelContext.selectedMarquee$.pipe(startWith(null))
     ]).pipe(
       map(([fragment, page, marquee]) => {
-        const applies = (isMarqueeFragment(fragment) || isImageFragment(fragment)) &&
-          hasAuthoritativePage(fragment) && page?.id === fragment.pageId;
+        const applies = hasAuthoritativePage(fragment) && page?.id === fragment.pageId;
         return { applies, consistent: hasConsistentMarquee(fragment, marquee) };
       })
     );
@@ -128,7 +126,7 @@ export class SourceActionsComponent {
   }
 }
 
-/** Transcription panel: delete this fragment, add an Image Fragment after it. */
+/** Transcription panel: delete this fragment, add a fragment (no Marquee) after it. */
 @Component({
   selector: 'app-fragment-actions',
   standalone: true,
@@ -137,12 +135,12 @@ export class SourceActionsComponent {
   template: `
     <span class="panel-actions" role="group" aria-label="Fragment actions">
       <button mat-icon-button type="button"
-        [title]="(addInFlight$ | async) ? 'Adding Image Fragment…' : 'Add Image Fragment'"
-        aria-label="Add Image Fragment"
+        [title]="(addInFlight$ | async) ? 'Adding fragment…' : 'Add fragment'"
+        aria-label="Add fragment"
         [attr.aria-busy]="(addInFlight$ | async) ? 'true' : null"
         [disabled]="!(canAddImageFragment$ | async)"
-        (click)="run({ kind: 'addImageFragment' })">
-        <mat-icon>add_photo_alternate</mat-icon>
+        (click)="run({ kind: 'addFragment' })">
+        <mat-icon>note_add</mat-icon>
       </button>
       <button mat-icon-button type="button"
         title="Delete selected fragment" aria-label="Delete selected fragment"
@@ -176,7 +174,7 @@ export class FragmentActionsComponent {
   }
 }
 
-/** Transcription panel: the Image reference of an Image Fragment (shown only for IMAGE fragments). */
+/** Transcription panel: the Image reference of the selected fragment. */
 @Component({
   selector: 'app-fragment-image-reference',
   standalone: true,

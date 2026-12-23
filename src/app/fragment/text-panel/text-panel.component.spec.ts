@@ -33,7 +33,7 @@ describe('TextPanelComponent', () => {
     const selectedDiary$ = new BehaviorSubject({ id: 3, version: 1, sequence: 3, name: 'diary-1831' });
     const rpcService = {
       updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(updateResult$),
-      updateImageFragment$: jasmine.createSpy('updateImageFragment$').and.returnValue(updateResult$)
+      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(updateResult$)
     };
     const accessTokenService = {
       userId: 7,
@@ -274,7 +274,6 @@ describe('TextPanelComponent', () => {
     const { component, rpcService } = createComponent();
     component.fragment = fragment({
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null
     });
@@ -287,10 +286,9 @@ describe('TextPanelComponent', () => {
     component.onSave();
 
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
     const payload = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
-    expect(payload.type).toBe('IMAGE');
     expect(payload.imageId).toBe(101);
 
     const wireRequest = UpdateFragmentRequest.fromFragment(payload);
@@ -303,7 +301,6 @@ describe('TextPanelComponent', () => {
     const { component, fragmentLockService } = createComponent();
     const image = fragment({
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       lock: null
@@ -313,7 +310,6 @@ describe('TextPanelComponent', () => {
     await (component as any).lockCurrentFragmentForBodyEdit(image.id);
 
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(image.id);
-    expect(component.fragment?.type).toBe('IMAGE');
     expect(component.fragment?.imageId).toBe(101);
     expect(component.isLockedByMe).toBeTrue();
   });
@@ -327,12 +323,11 @@ describe('TextPanelComponent', () => {
     const image = fragment({
       id: 17,
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       lock: null
     });
-    const marquee = fragment({ id: 18, type: 'MARQUEE', imageId: null, marqueeId: 24, lock: null });
+    const marquee = fragment({ id: 18, imageId: null, marqueeId: 24, lock: null });
     component.fragment = image;
 
     const acquiring = (component as any).lockCurrentFragmentForBodyEdit(image.id) as Promise<void>;
@@ -353,7 +348,6 @@ describe('TextPanelComponent', () => {
       'body edit lock completed after fragment switch'
     );
     expect(component.fragment?.id).toBe(marquee.id);
-    expect(component.fragment?.type).toBe('MARQUEE');
     expect(component.fragment?.lock).toBeNull();
   });
 
@@ -365,7 +359,6 @@ describe('TextPanelComponent', () => {
 
     const image = fragment({
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       lock: null
@@ -388,7 +381,6 @@ describe('TextPanelComponent', () => {
     const { component, rpcService, fragmentLockService } = createComponent();
     const image = fragment({
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       lock: null
@@ -408,7 +400,7 @@ describe('TextPanelComponent', () => {
 
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(image.id);
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
     const payload = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
     expect(payload.year).toBe(1943);
@@ -424,7 +416,6 @@ describe('TextPanelComponent', () => {
     const { component, fragmentLockService } = createComponent();
     const image = fragment({
       pageId: 12,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       lock: null
@@ -452,10 +443,9 @@ describe('TextPanelComponent', () => {
     const { component, selectedFragment$, fragmentLockService } = createComponent(saveResult$ as any);
     component.ngOnInit();
 
-    const image = fragment({ pageId: 12, type: 'IMAGE', imageId: 101, marqueeId: null });
+    const image = fragment({ pageId: 12, imageId: 101, marqueeId: null });
     const marquee = fragment({
       id: 18,
-      type: 'MARQUEE',
       imageId: null,
       marqueeId: 24,
       lock: {
@@ -481,7 +471,6 @@ describe('TextPanelComponent', () => {
     saveResult$.complete();
 
     expect(component.fragment?.id).toBe(marquee.id);
-    expect(component.fragment?.type).toBe('MARQUEE');
     expect(component.fragment?.lock?.lockSessionId).toBe('session-1');
     component.ngOnDestroy();
   });
@@ -489,7 +478,7 @@ describe('TextPanelComponent', () => {
   it('does not race an in-flight IMAGE save with a destroy-time unlock', () => {
     const saveResult$ = new Subject<number>();
     const { component, fragmentLockService } = createComponent(saveResult$ as any);
-    const image = fragment({ pageId: 12, type: 'IMAGE', imageId: 101, marqueeId: null });
+    const image = fragment({ pageId: 12, imageId: 101, marqueeId: null });
     component.fragment = image;
     (component as any).currentFragment = image;
     (component as any).originalYear = image.year;
@@ -513,8 +502,8 @@ describe('TextPanelComponent', () => {
     const { component, selectedFragment$, fragmentLockService } = createComponent(saveResult$ as any);
     component.ngOnInit();
 
-    const image = fragment({ pageId: 12, type: 'IMAGE', imageId: 101, marqueeId: null });
-    const marquee = fragment({ id: 18, type: 'MARQUEE', imageId: null, marqueeId: 24, lock: null });
+    const image = fragment({ pageId: 12, imageId: 101, marqueeId: null });
+    const marquee = fragment({ id: 18, imageId: null, marqueeId: 24, lock: null });
 
     selectedFragment$.next(image);
     await Promise.resolve();
@@ -527,7 +516,6 @@ describe('TextPanelComponent', () => {
     saveResult$.error(new Error('update failed'));
 
     expect(component.fragment?.id).toBe(marquee.id);
-    expect(component.fragment?.type).toBe('MARQUEE');
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(image.id);
     component.ngOnDestroy();
   });
@@ -559,7 +547,7 @@ describe('TextPanelComponent', () => {
   it('rolls back the same IMAGE Fragment and invokes failed-edit unlock after an update failure', () => {
     const saveResult$ = new Subject<number>();
     const { component, fragmentLockService, rpcService } = createComponent(saveResult$ as any);
-    const image = fragment({ pageId: 12, type: 'IMAGE', imageId: 101, marqueeId: null });
+    const image = fragment({ pageId: 12, imageId: 101, marqueeId: null });
     component.fragment = image;
     (component as any).currentFragment = image;
     (component as any).originalYear = image.year;
@@ -578,7 +566,7 @@ describe('TextPanelComponent', () => {
     expect(component.hasEdits).toBeTrue();
     expect(component.saveError).toContain('update failed');
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(image.id);
-    expect(rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('reports save success only after the transcription RPC acknowledges it', async () => {

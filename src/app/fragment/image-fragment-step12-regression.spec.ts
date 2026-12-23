@@ -1,15 +1,14 @@
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
 import { RpcError } from '../mqtt/rpc.service';
-import { Fragment, ImageFragment } from '../model/fragment';
+import { Fragment } from '../model/fragment';
 import { FragmentComponent } from './fragment.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 
-describe('Step 12 ImageFragment focused regression', () => {
+describe('Step 12 Fragment focused regression', () => {
   const marquee: Fragment = {
     id: 33,
     pageId: 22,
-    type: 'MARQUEE',
     imageId: null,
     marqueeId: 44,
     year: 1830,
@@ -20,10 +19,9 @@ describe('Step 12 ImageFragment focused regression', () => {
     text: 'Marquee transcription'
   };
 
-  const image: ImageFragment = {
+  const image: Fragment = {
     id: 84,
     pageId: 22,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -34,7 +32,7 @@ describe('Step 12 ImageFragment focused regression', () => {
     text: 'Image transcription'
   };
 
-  it('keeps Image-reference controls disabled for MARQUEE and enables them only for IMAGE state', async () => {
+  it('enables Select image for any page fragment and Clear image only when it has an Image (0093-CHG)', async () => {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(marquee);
     const selectedPage$ = new BehaviorSubject<any>({ id: 22, diaryId: 11 });
     const selectedDiary$ = new BehaviorSubject<any>({ id: 11, name: 'diary-1830' });
@@ -49,7 +47,8 @@ describe('Step 12 ImageFragment focused regression', () => {
     const selectSub = state.canSelectOrReplaceImage$.subscribe(value => canSelect = value);
     const clearSub = state.canClearImage$.subscribe(value => canClear = value);
 
-    expect(canSelect).toBeFalse();
+    // 0093-CHG: a fragment with a Marquee and no Image may select one.
+    expect(canSelect).toBeTrue();
     expect(canClear).toBeFalse();
 
     selectedFragment$.next(image);
@@ -58,6 +57,10 @@ describe('Step 12 ImageFragment focused regression', () => {
 
     selectedFragment$.next({ ...image, imageId: null });
     expect(canSelect).toBeTrue();
+    expect(canClear).toBeFalse();
+
+    selectedFragment$.next(null);
+    expect(canSelect).toBeFalse();
     expect(canClear).toBeFalse();
 
     selectSub.unsubscribe();
@@ -95,7 +98,7 @@ describe('Step 12 ImageFragment focused regression', () => {
       open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      updateImageFragment$: jasmine.createSpy('updateImageFragment$').and.returnValue(
+      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(
         throwError(() => new RpcError(409, 'Synthetic lock conflict'))
       )
     };
@@ -138,8 +141,8 @@ describe('Step 12 ImageFragment focused regression', () => {
     await operation;
 
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    expect(rpcService.updateImageFragment$).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageFragment$.calls.mostRecent().args[1]).toBeNull();
+    expect(rpcService.updateImageReference$).toHaveBeenCalledTimes(1);
+    expect(rpcService.updateImageReference$.calls.mostRecent().args[1]).toBeNull();
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(84);
     expect(fragmentLockService.unlockFragment).not.toHaveBeenCalled();
     expect(selectedFragment$.value?.imageId).toBe(101);

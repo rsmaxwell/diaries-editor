@@ -43,7 +43,7 @@ export const deleteImageRpcContract: DeleteImageContractCase[] = [
   failure('insufficient-role', 401, 'unauthorized', 'insufficient role', args, 'viewer'),
   failure('not-catalogued-or-already-deleted', 404, 'not found', 'Image not found.'),
   failure('catalogued-file-missing', 409, 'conflict', 'Image file is missing.'),
-  // Reserved for 0025: no ImageFragment lookup or enforcement is added by Step 2.
+  // Reserved for 0025: no Fragment lookup or enforcement is added by Step 2.
   failure('future-referenced-image', 409, 'conflict', 'Image is referenced.'),
   failure('database-or-filesystem-failure', 500, 'internal error', 'Image deletion failed.'),
   failure('post-commit-publication-failure', 500, 'internal error', 'Image deletion could not be fully confirmed.')

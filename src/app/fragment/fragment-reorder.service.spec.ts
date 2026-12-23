@@ -7,8 +7,7 @@ describe('FragmentReorderService', () => {
     id, version: 1, sequence, text: `<p>${id}</p>`, year: 1830,
     month: annual ? null : 1, day: annual ? null : 2,
     placement: annual ? 'EPILOGUE' : 'DATED',
-    diaryId: annual ? null : 1, pageId: annual ? null : 10,
-    type: 'TEXT'
+    diaryId: annual ? null : 1, pageId: annual ? null : 10
   } as Fragment);
 
   function fixture() {

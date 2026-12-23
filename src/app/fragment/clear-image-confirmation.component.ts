@@ -4,6 +4,8 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 export interface ClearImageConfirmationData {
   fragmentId: number;
   imageId: number;
+  /** 0093-CHG: clearing the Image also clears its link. */
+  hasLink?: boolean;
 }
 
 @Component({
@@ -11,9 +13,12 @@ export interface ClearImageConfirmationData {
   template: `
     <h2 id="clear-image-title">Clear Image?</h2>
     <p>
-      Remove Image {{ data.imageId }} from IMAGE Fragment {{ data.fragmentId }}?
-      The Fragment will remain and the reusable Image will stay in the catalogue.
+      Remove Image {{ data.imageId }} from fragment {{ data.fragmentId }}?
+      The fragment will remain and the reusable Image will stay in the catalogue.
     </p>
+    @if (data.hasLink) {
+      <p>The fragment's link will be removed too, because a link needs an image.</p>
+    }
     <div class="actions">
       <button type="button" (click)="ref.close(false)">Cancel</button>
       <button type="button" (click)="ref.close(true)">Clear Image</button>

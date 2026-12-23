@@ -22,9 +22,9 @@ describe('ImageFragmentReferenceComponent', () => {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);
     const selectedImage$ = new BehaviorSubject<CatalogueImage | null>(selectedImage);
     const selectedMarquee$ = new BehaviorSubject<any>(null);
-    const canSelectOrReplaceImage$ = new BehaviorSubject<boolean>(fragment?.type === 'IMAGE');
+    const canSelectOrReplaceImage$ = new BehaviorSubject<boolean>(!!fragment);
     const canClearImage$ = new BehaviorSubject<boolean>(
-      fragment?.type === 'IMAGE' && Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0
+      !!fragment && Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0
     );
     const imageMutationInFlight$ = new BehaviorSubject<boolean>(false);
     const component = new ImageFragmentReferenceComponent(
@@ -38,18 +38,24 @@ describe('ImageFragmentReferenceComponent', () => {
     };
   }
 
-  it('is absent for a MARQUEE Fragment', async () => {
+  it('is offered for a fragment with a Marquee and no Image (0093-CHG)', async () => {
     const h = createHarness({
-      id: 1, pageId: 2, type: 'MARQUEE', imageId: null, marqueeId: 3,
+      id: 1, pageId: 2, imageId: null, marqueeId: 3,
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, null);
+    const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(v => v && resolve(v)));
+    expect(value.hasImageReference).toBeFalse();
+  });
+
+  it('is absent when no fragment is selected', async () => {
+    const h = createHarness(null, null);
     const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(resolve));
     expect(value).toBeNull();
   });
 
   it('shows an unattached IMAGE Fragment without manufacturing a URL', async () => {
     const h = createHarness({
-      id: 84, pageId: 22, type: 'IMAGE', imageId: null, marqueeId: null,
+      id: 84, pageId: 22, imageId: null, marqueeId: null,
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, null);
     const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(v => v && resolve(v)));
@@ -60,7 +66,7 @@ describe('ImageFragmentReferenceComponent', () => {
 
   it('derives a static Files URL only from retained catalogue metadata', async () => {
     const h = createHarness({
-      id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+      id: 84, pageId: 22, imageId: 101, marqueeId: null,
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, image);
     const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(v => v?.imageUrl && resolve(v)));
@@ -72,7 +78,7 @@ describe('ImageFragmentReferenceComponent', () => {
 
   it('shows an unresolved state after retained Image metadata tombstones', async () => {
     const h = createHarness({
-      id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+      id: 84, pageId: 22, imageId: 101, marqueeId: null,
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, image);
     const values: any[] = [];
@@ -90,7 +96,7 @@ describe('ImageFragmentReferenceComponent', () => {
   });
   it('projects deterministic action availability and busy state into the view model', async () => {
     const h = createHarness({
-      id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+      id: 84, pageId: 22, imageId: 101, marqueeId: null,
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, image);
     const values: any[] = [];
@@ -113,7 +119,7 @@ describe('ImageFragmentReferenceComponent', () => {
 
   it('tracks IMAGE links separately from same-page source Marquees', async () => {
     const h = createHarness({
-      id: 84, pageId: 22, type: 'IMAGE', imageId: 101, marqueeId: null,
+      id: 84, pageId: 22, imageId: 101, marqueeId: null,
       imageLinkUrl: 'https://maps.example.test/zoom?x=1&y=2#source',
       year: 1830, month: 1, day: 1, sequence: 1, version: 2, text: ''
     }, image);

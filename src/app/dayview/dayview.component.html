@@ -32,21 +32,14 @@
               </button>
 
               <article class="fragment-link" role="link" tabindex="0"
-                [attr.aria-label]="'Open ' + fragmentTypeLabel(fragment) + ' fragment ' + fragment.id"
+                [attr.aria-label]="'Open fragment ' + fragment.id"
                 (click)="goToFragment(fragment)" (keydown.enter)="goToFragment(fragment)">
                 <p class="fragment-metadata">
-                  <span
-                    class="fragment-type"
-                    [class.fragment-type--image]="fragmentTypeLabel(fragment) === 'IMAGE'"
-                    [class.fragment-type--marquee]="fragmentTypeLabel(fragment) === 'MARQUEE'">
-                    {{ fragmentTypeLabel(fragment) }}
-                  </span>
                   <span>Fragment {{fragment.id}}</span>
                   <span>Position {{fragment.sequence}}</span>
                   @if (imageReferenceLabel(fragment); as imageLabel) {
                     <span
-                      class="fragment-image-reference"
-                      [class.is-unattached]="!fragment.imageId">{{ imageLabel }}</span>
+                      class="fragment-image-reference">{{ imageLabel }}</span>
                   }
                 </p>
 

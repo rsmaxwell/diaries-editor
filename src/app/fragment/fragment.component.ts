@@ -19,7 +19,12 @@ import { Marquee } from '../model/marquee';
 import { RpcService } from '../mqtt/rpc.service';
 import { AlertService } from '../alerts/alert.service';
 import { FragmentLockService } from './fragment-lock.service';
-import { AddImageFragmentRequest, Fragment, hasAuthoritativePage, ImageFragment, isImageFragment, isMarqueeFragment, requireSafeImageLinkUrl } from '../model/fragment';
+import { AddFragmentRequest, Fragment, hasAuthoritativePage, requireSafeImageLinkUrl } from '../model/fragment';
+
+/** 0093-CHG: one fragment kind; image and marquee actions apply to any selected fragment. */
+function isFragment(fragment: Fragment | null | undefined): fragment is Fragment {
+  return !!fragment;
+}
 import { canAddImageFragment, nextFragmentSequence } from './image-fragment-authoring';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
@@ -420,7 +425,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     switch (command.kind) {
       case 'add': return this.onAddButtonClick();
       case 'delete': return this.onDeleteButtonClick();
-      case 'addImageFragment': return this.onAddImageFragmentClick();
+      case 'addFragment': return this.onAddFragmentClick();
       case 'createMarquee': return this.onCreateMarqueeClick();
       case 'editMarquee': return this.onEditMarqueeClick();
       case 'deleteMarquee': return this.onDeleteMarqueeClick();
@@ -446,72 +451,18 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     this.modelContext.fireDeleteButtonClick();
   }
 
-  async onAddImageFragmentClick(): Promise<void> {
-    console.log('FragmentComponent.onAddImageFragmentClick');
+  /**
+   * 0093-CHG: add a fragment without a Marquee after the selected one, on the same
+   * day and page. Image, link and Marquee can then be added like any fragment.
+   */
+  async onAddFragmentClick(): Promise<void> {
+    console.log('FragmentComponent.onAddFragmentClick');
 
     if (!this.imageFragmentActionState.tryBeginAddImageFragment()) {
       return;
     }
 
     try {
-      const [sourceFragment, sourcePage, sourceDiary] = await firstValueFrom(
-        combineLatest([
-          this.modelContext.selectedFragment$,
-          this.modelContext.selectedPage$,
-          this.modelContext.selectedDiary$
-        ]).pipe(take(1))
-      );
-
-      if (!canAddImageFragment(sourceDiary, sourcePage, sourceFragment)) {
-        this.alertService.warning('Select a fragment with a valid diary, page and day before adding an Image Fragment.');
-        return;
-      }
-
-      const sourceFragmentId = sourceFragment!.id;
-      const sourcePageId = sourcePage!.id;
-      const sourceDiaryId = sourceDiary!.id;
-      const sourceYear = sourceFragment!.year;
-      const sourceMonth = sourceFragment!.month;
-      const sourceDay = sourceFragment!.day;
-      const path$ = new BehaviorSubject<string>(`/${sourceDiary!.name}/images`);
-
-      const ref: DialogRef<FileSelection, FilesListDialogComponent> =
-        this.dialog.open(FilesListDialogComponent, {
-          width: '80vw',
-          height: '70vh',
-          minWidth: 'min(560px, 96vw)',
-          minHeight: 'min(380px, 92vh)',
-          maxWidth: '96vw',
-          maxHeight: '92vh',
-          panelClass: 'files-dialog-panel',
-          ariaLabel: 'Choose a catalogued Image for the new Image Fragment',
-          autoFocus: 'first-tabbable',
-          restoreFocus: true,
-          data: {
-            path$,
-            select: true,
-            selectionMode: 'catalogue-image'
-          }
-        });
-
-      let selection: FileSelection | undefined;
-      try {
-        selection = await firstValueFrom(ref.closed.pipe(take(1)));
-      } finally {
-        path$.complete();
-      }
-
-      if (!selection) {
-        return;
-      }
-
-      if (!Number.isInteger(selection.imageId) || (selection.imageId as number) <= 0) {
-        this.alertService.error('The selected file is not a catalogued Image.');
-        return;
-      }
-
-      // The chooser can remain open while navigation or retained state changes.
-      // Re-read the live context and abort rather than creating against a new day/page.
       const [fragment, page, diary, fragments] = await firstValueFrom(
         combineLatest([
           this.modelContext.selectedFragment$,
@@ -521,38 +472,28 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         ]).pipe(take(1))
       );
 
-      const contextUnchanged =
-        canAddImageFragment(diary, page, fragment) &&
-        fragment!.id === sourceFragmentId &&
-        page!.id === sourcePageId &&
-        diary!.id === sourceDiaryId &&
-        fragment!.year === sourceYear &&
-        fragment!.month === sourceMonth &&
-        fragment!.day === sourceDay;
-
-      if (!contextUnchanged) {
-        this.alertService.warning('The active fragment or page changed while choosing the image. No Image Fragment was created.');
+      if (!canAddImageFragment(diary, page, fragment)) {
+        this.alertService.warning('Select a fragment with a valid diary, page and day before adding a fragment.');
         return;
       }
 
-      const request = new AddImageFragmentRequest(
+      const request = AddFragmentRequest.withoutMarquee(
         page!.id,
         fragment!.year,
         fragment!.month,
         fragment!.day,
         nextFragmentSequence(fragments, fragment!.sequence),
-        '',
-        selection.imageId as number
+        ''
       );
 
       try {
-        // addImageFragment is not idempotent. Deliberately make exactly one RPC
+        // addFragment is not idempotent. Deliberately make exactly one RPC
         // attempt and require the user to reconcile/refresh an ambiguous failure.
-        const created = await firstValueFrom(this.rpcService.addImageFragment$(request).pipe(take(1)));
+        const created = await firstValueFrom(this.rpcService.addFragment$(request).pipe(take(1)));
 
-        if (created.type !== 'IMAGE' || created.marqueeId !== null || !hasAuthoritativePage(created)) {
+        if (created.marqueeId !== null || !hasAuthoritativePage(created)) {
           this.alertService.error(
-            'The Image Fragment may have been created, but the reply was incomplete. Refresh before attempting another creation.'
+            'The fragment may have been created, but the reply was incomplete. Refresh before attempting another creation.'
           );
           return;
         }
@@ -568,9 +509,9 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
           created.id
         ]);
 
-        this.alertService.info(`Image Fragment ${created.id} added`);
+        this.alertService.info(`Fragment ${created.id} added`);
       } catch (err: any) {
-        console.warn('FragmentComponent.onAddImageFragmentClick failed', err);
+        console.warn('FragmentComponent.onAddFragmentClick failed', err);
         this.alertService.error(imageFragmentAuthoringErrorMessage(err, 'create'));
       }
     } finally {
@@ -594,10 +535,10 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         ]).pipe(take(1))
       );
 
-      if (!isImageFragment(sourceFragment) || !hasAuthoritativePage(sourceFragment) ||
+      if (!isFragment(sourceFragment) || !hasAuthoritativePage(sourceFragment) ||
           sourcePage?.id !== sourceFragment.pageId || sourceDiary?.id !== sourcePage.diaryId ||
           !sourceDiary.name?.trim()) {
-        this.alertService.warning('Select an IMAGE Fragment with a valid diary and page before choosing an Image.');
+        this.alertService.warning('Select a fragment with a valid diary and page before choosing an Image.');
         return;
       }
 
@@ -615,7 +556,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
           maxWidth: '96vw',
           maxHeight: '92vh',
           panelClass: 'files-dialog-panel',
-          ariaLabel: 'Choose a catalogued Image for the selected Image Fragment',
+          ariaLabel: 'Choose a catalogued Image for the selected fragment',
           autoFocus: 'first-tabbable',
           restoreFocus: true,
           data: {
@@ -650,10 +591,10 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         ]).pipe(take(1))
       );
 
-      if (!isImageFragment(currentFragment) || currentFragment.id !== sourceFragmentId ||
+      if (!isFragment(currentFragment) || currentFragment.id !== sourceFragmentId ||
           !hasAuthoritativePage(currentFragment) || currentFragment.pageId !== sourcePageId ||
           currentPage?.id !== sourcePageId || currentDiary?.id !== sourceDiaryId) {
-        this.alertService.warning('The active IMAGE Fragment or page changed while choosing the image. No change was made.');
+        this.alertService.warning('The active fragment or page changed while choosing the image. No change was made.');
         return;
       }
 
@@ -676,15 +617,15 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     try {
       const sourceFragment = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-      if (!isImageFragment(sourceFragment) || !Number.isInteger(sourceFragment.imageId) ||
+      if (!isFragment(sourceFragment) || !Number.isInteger(sourceFragment.imageId) ||
           (sourceFragment.imageId as number) <= 0) {
-        this.alertService.warning('The selected IMAGE Fragment does not currently reference an Image.');
+        this.alertService.warning('The selected fragment does not currently reference an Image.');
         return;
       }
 
       const sourceImageId = sourceFragment.imageId as number;
       const confirmation = this.dialog.open<boolean>(ClearImageConfirmationComponent, {
-        data: { fragmentId: sourceFragment.id, imageId: sourceImageId },
+        data: { fragmentId: sourceFragment.id, imageId: sourceImageId, hasLink: !!sourceFragment.imageLinkUrl },
         ariaLabelledBy: 'clear-image-title',
         autoFocus: 'first-tabbable',
         restoreFocus: true,
@@ -698,9 +639,9 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       }
 
       const currentFragment = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-      if (!isImageFragment(currentFragment) || currentFragment.id !== sourceFragment.id ||
+      if (!isFragment(currentFragment) || currentFragment.id !== sourceFragment.id ||
           currentFragment.imageId !== sourceImageId) {
-        this.alertService.warning('The active IMAGE Fragment or Image reference changed while confirming. No change was made.');
+        this.alertService.warning('The active fragment or Image reference changed while confirming. No change was made.');
         return;
       }
 
@@ -710,7 +651,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private async mutateImageReference(fragment: ImageFragment, imageId: number | null): Promise<void> {
+  private async mutateImageReference(fragment: Fragment, imageId: number | null): Promise<void> {
     const locked = await this.fragmentLockService.lockFragmentForEdit(fragment.id);
     if (!locked) {
       return;
@@ -724,7 +665,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       const latest = await firstValueFrom(
         this.modelContext.getLiveFragment$(fragment.id).pipe(
           filter(candidate =>
-            isImageFragment(candidate) &&
+            isFragment(candidate) &&
             candidate.id === fragment.id &&
             candidate.lock?.lockTimeStamp != null &&
             candidate.lock.lockTimeStamp !== priorLockTimestamp
@@ -735,10 +676,10 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       const selected = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
 
-      if (!isImageFragment(latest) || !isImageFragment(selected) || selected.id !== fragment.id ||
+      if (!isFragment(latest) || !isFragment(selected) || selected.id !== fragment.id ||
           latest.id !== fragment.id || !hasAuthoritativePage(latest)) {
         await this.fragmentLockService.unlockFragmentAfterFailedEdit(fragment.id);
-        this.alertService.warning('The active IMAGE Fragment changed before the Image update. No change was made.');
+        this.alertService.warning('The active fragment changed before the Image update. No change was made.');
         return;
       }
 
@@ -751,7 +692,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       }
 
       await firstValueFrom(
-        this.rpcService.updateImageFragment$(latest, imageId).pipe(take(1))
+        this.rpcService.updateImageReference$(latest, imageId).pipe(take(1))
       );
 
       // Successful updateFragment clears the lock on the responder. Do not
@@ -791,11 +732,11 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       this.modelContext.selectedFragment$, this.modelContext.selectedPage$,
       this.modelContext.selectedDiary$, this.modelContext.selectedMarquee$
     ]).pipe(take(1)));
-    if (!isImageFragment(fragment) || !hasAuthoritativePage(fragment) ||
+    if (!isFragment(fragment) || !hasAuthoritativePage(fragment) ||
         page?.id !== fragment.pageId || diary?.id !== page.diaryId) return;
     this.modelContext.setPageId(fragment.pageId);
     // Resolve the actual same-page relationship rather than trusting the
-    // optional legacy marqueeId pointer on a retained IMAGE Fragment.
+    // optional legacy marqueeId pointer on a retained fragment.
     this.modelContext.setMarqueeId(this.isConsistentMarquee(fragment, page, marquee) ? marquee!.id : null);
     await this.router.navigate(['/diary', diary.id, fragment.pageId, fragment.id]);
   }
@@ -806,8 +747,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     let locked = false;
     try {
       const fragment = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-      if (!isImageFragment(fragment) || !hasAuthoritativePage(fragment)) {
-        this.alertService.warning('Select an IMAGE Fragment before editing its link');
+      if (!isFragment(fragment) || !hasAuthoritativePage(fragment)) {
+        this.alertService.warning('Select a fragment before editing its link');
         return;
       }
       fragmentId = fragment.id;
@@ -817,14 +758,14 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       if (!locked) return;
       const previousTimestamp = fragment.lock?.lockTimeStamp ?? null;
       const latest = await firstValueFrom(this.modelContext.getLiveFragment$(fragment.id).pipe(
-        filter(candidate => isImageFragment(candidate) && candidate.id === fragment.id &&
+        filter(candidate => isFragment(candidate) && candidate.id === fragment.id &&
           candidate.lock?.lockTimeStamp != null && candidate.lock.lockTimeStamp !== previousTimestamp),
         take(1), timeout({ first: 5000 })
       ));
       const selected = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-      if (!isImageFragment(latest) || !isImageFragment(selected) || selected.id !== fragment.id ||
+      if (!isFragment(latest) || !isFragment(selected) || selected.id !== fragment.id ||
           !hasAuthoritativePage(latest) || latest.pageId !== fragment.pageId) {
-        this.alertService.warning('The selected IMAGE Fragment changed before the link edit');
+        this.alertService.warning('The selected fragment changed before the link edit');
         return;
       }
       await firstValueFrom(this.rpcService.updateImageLink$(latest, intent).pipe(take(1)));
@@ -907,8 +848,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (!(isMarqueeFragment(fragment) || isImageFragment(fragment))) {
-      this.alertService.error('Select a MARQUEE or IMAGE fragment before adding a marquee');
+    if (!isFragment(fragment)) {
+      this.alertService.error('Select a fragment before adding a marquee');
       return;
     }
 
@@ -936,14 +877,11 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     let committed = false;
     try {
-      // IMAGE attach requires the version from the post-lock retained state,
+      // 0093-CHG: every attach needs the version from the post-lock retained state,
       // not the stale value captured before the asynchronous RPC.
-      let version: number | undefined;
-      if (isImageFragment(fragment)) {
-        const latest = await this.lockedImageFragment(fragment);
-        if (!latest || latest.pageId !== page.id) throw new Error('IMAGE Fragment changed before Marquee attach');
-        version = latest.version;
-      }
+      const latest = await this.lockedFragment(fragment);
+      if (!latest || latest.pageId !== page.id) throw new Error('Fragment changed before Marquee attach');
+      const version = latest.version;
       const m = await firstValueFrom(this.rpcService.addMarquee$(page, fragment.id, rectangle, version).pipe(take(1)));
       committed = true;
       this.modelContext.setFragmentId(fragment.id);
@@ -957,15 +895,15 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private async lockedImageFragment(fragment: Fragment): Promise<ImageFragment | null> {
+  private async lockedFragment(fragment: Fragment): Promise<Fragment | null> {
     const previousLockTimestamp = fragment.lock?.lockTimeStamp ?? null;
     const latest = await firstValueFrom(this.modelContext.getLiveFragment$(fragment.id).pipe(
-      filter(candidate => isImageFragment(candidate) && candidate.id === fragment.id &&
+      filter(candidate => isFragment(candidate) && candidate.id === fragment.id &&
         candidate.lock?.lockTimeStamp != null && candidate.lock.lockTimeStamp !== previousLockTimestamp),
       take(1), timeout({ first: 5000 })
     ));
     const selected = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-    return isImageFragment(latest) && isImageFragment(selected) && selected.id === fragment.id &&
+    return isFragment(latest) && isFragment(selected) && selected.id === fragment.id &&
       hasAuthoritativePage(latest) && latest.pageId === fragment.pageId ? latest : null;
   }
 
@@ -991,8 +929,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (!(isMarqueeFragment(fragment) || isImageFragment(fragment))) {
-      this.alertService.error('Select a MARQUEE or IMAGE fragment before deleting a marquee');
+    if (!isFragment(fragment)) {
+      this.alertService.error('Select a fragment before deleting a marquee');
       return;
     }
 
@@ -1008,12 +946,10 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     let committed = false;
     try {
-      if (isImageFragment(fragment)) {
-        const latest = await this.lockedImageFragment(fragment);
-        if (!latest || latest.pageId !== page.id) throw new Error('IMAGE Fragment changed before Marquee deletion');
-      }
+      const latest = await this.lockedFragment(fragment);
+      if (!latest || latest.pageId !== page.id) throw new Error('Fragment changed before Marquee deletion');
       const id = await firstValueFrom(this.rpcService.deleteMarquee$(
-        marqueeId, isImageFragment(fragment) ? marquee!.version : undefined
+        marqueeId, marquee!.version
       ).pipe(take(1)));
       committed = true;
       this.modelContext.setMarqueeId(null);
@@ -1104,7 +1040,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     page: Page | null,
     marquee: Marquee | null
   ): boolean {
-    return (isMarqueeFragment(fragment) || isImageFragment(fragment)) &&
+    return isFragment(fragment) &&
       hasAuthoritativePage(fragment) &&
       !!page &&
       !!marquee &&

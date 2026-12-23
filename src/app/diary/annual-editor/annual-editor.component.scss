@@ -35,6 +35,12 @@
 .empty-state { padding: 0.75rem; color: tokens.$diaries-muted; }
 .annual-editor button { margin: 0.35rem; }
 .annual-editor fieldset { margin-top: 1rem; min-width: 0; }
+.annual-editor .new-image { margin: 0.5rem 0; }
+.annual-editor .new-image-choice { margin: 0 0 0.25rem; overflow-wrap: anywhere; }
+.annual-editor .new-image-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.annual-editor .new-image-link { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.annual-editor .new-image-link input { flex: 1 1 auto; min-width: 0; }
+.annual-editor .new-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .annual-editor quill-editor { display: block; width: 100%; min-width: 0; margin: 0.4rem 0 0.8rem; }
 .annual-editor ::ng-deep .ql-toolbar { background: tokens.$diaries-paper; }
 .annual-editor ::ng-deep .ql-container { min-height: 12rem; font-size: 1rem; }

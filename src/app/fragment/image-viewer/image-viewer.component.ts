@@ -24,7 +24,7 @@ import { Config, ConfigService, RuntimeConfig } from '../../config/config.servic
 import { ModelContext } from '../../model/model-context';
 
 import { firstValueFrom } from 'rxjs';
-import { AddFragmentRequest, Fragment, isImageFragment, isMarqueeFragment } from '../../model/fragment';
+import { AddFragmentRequest, Fragment } from '../../model/fragment';
 import { AccessTokenService } from '../../user/token/accessTokenService';
 import { FragmentLockService } from '../fragment-lock.service';
 import { nextFragmentSequence } from '../image-fragment-authoring';
@@ -1055,7 +1055,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
 
             this.modelContext.setFragmentId(fragment.id);
             this.modelContext.setMarqueeId(
-              isMarqueeFragment(fragment) && fragment.pageId === this.page.id
+              fragment.pageId === this.page.id
                 ? fragment.marqueeId
                 : null
             );
@@ -1285,13 +1285,12 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const deletingImageFragment = isImageFragment(fragment);
-    const retainedImageId = deletingImageFragment && Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0
+    const retainedImageId = Number.isInteger(fragment.imageId) && (fragment.imageId as number) > 0
       ? fragment.imageId as number
       : null;
 
     console.log(
-      `ImageViewerComponent.deleteSelectedFragment: deleting ${deletingImageFragment ? 'IMAGE' : 'MARQUEE'} fragment ${fragment.id}; ` +
+      `ImageViewerComponent.deleteSelectedFragment: deleting fragment ${fragment.id}; ` +
       `marquee=${fragment.marqueeId}, imageId=${fragment.imageId ?? null}`
     );
 
@@ -1315,10 +1314,9 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
             this.page.id
           ]);
 
-          if (deletingImageFragment) {
-            const retainedImage = retainedImageId !== null ? ` ${retainedImageId}` : '';
+          if (retainedImageId !== null) {
             this.alertService.info(
-              `Image Fragment ${fragment.id} deleted. Catalogued Image${retainedImage} and its file were kept.`
+              `Fragment ${fragment.id} deleted. Catalogued Image ${retainedImageId} and its file were kept.`
             );
           }
         },
@@ -1358,8 +1356,8 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const selected = await firstValueFrom(this.modelContext.selectedFragment$.pipe(take(1)));
-    const version = isImageFragment(selected) && selected.id === fragmentId ? marquee.version : undefined;
+    // 0093-CHG: every Marquee delete names the Marquee version.
+    const version = marquee.version;
     this.rpcService.deleteMarquee$(marqueeId, version)
       .pipe(take(1))
       .subscribe({

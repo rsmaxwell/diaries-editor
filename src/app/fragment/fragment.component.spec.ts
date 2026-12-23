@@ -6,7 +6,7 @@ import { TextPanelComponent } from './text-panel/text-panel.component';
 import { DayviewComponent } from '../dayview/dayview.component';
 
 import { FragmentComponent } from './fragment.component';
-import { AddImageFragmentRequest, Fragment, ImageFragment } from '../model/fragment';
+import { AddFragmentRequest, Fragment } from '../model/fragment';
 import { RpcError } from '../mqtt/rpc.service';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 
@@ -331,7 +331,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
       {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
     );
     const methods = [
-      'onAddButtonClick', 'onDeleteButtonClick', 'onAddImageFragmentClick', 'onCreateMarqueeClick',
+      'onAddButtonClick', 'onDeleteButtonClick', 'onAddFragmentClick', 'onCreateMarqueeClick',
       'onEditMarqueeClick', 'onDeleteMarqueeClick', 'onSelectImageForFragmentClick',
       'onClearImageForFragmentClick', 'onSetImageLinkClick', 'onClearImageLinkClick', 'onShowOnSourcePageClick'
     ];
@@ -340,7 +340,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
 
     await run({ kind: 'add' });
     await run({ kind: 'delete' });
-    await run({ kind: 'addImageFragment' });
+    await run({ kind: 'addFragment' });
     await run({ kind: 'createMarquee' });
     await run({ kind: 'editMarquee' });
     await run({ kind: 'deleteMarquee' });
@@ -396,11 +396,10 @@ describe('FragmentComponent previous/next fragment and page (0085)', () => {
   });
 });
 
-describe('FragmentComponent Add Image Fragment workflow', () => {
+describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
   const sourceFragment: Fragment = {
     id: 33,
     pageId: 22,
-    type: 'MARQUEE',
     imageId: null,
     marqueeId: 44,
     year: 1830,
@@ -414,16 +413,14 @@ describe('FragmentComponent Add Image Fragment workflow', () => {
   const followingFragment: Fragment = {
     ...sourceFragment,
     id: 34,
-    type: 'IMAGE',
     imageId: 102,
     marqueeId: null,
     sequence: 2000
   };
 
-  const createdFragment: ImageFragment = {
+  const createdFragment: Fragment = {
     id: 84,
     pageId: 22,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -456,7 +453,7 @@ describe('FragmentComponent Add Image Fragment workflow', () => {
       open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      addImageFragment$: jasmine.createSpy('addImageFragment$').and.returnValue(of({ ...createdFragment }))
+      addFragment$: jasmine.createSpy('addFragment$').and.returnValue(of({ ...createdFragment }))
     };
     const alertService = {
       info: jasmine.createSpy('info'),
@@ -502,154 +499,79 @@ describe('FragmentComponent Add Image Fragment workflow', () => {
     };
   }
 
-  async function waitForDialogOpen(harness: ReturnType<typeof createHarness>): Promise<void> {
-    for (let i = 0; i < 4 && !harness.dialog.open.calls.any(); i++) {
-      await Promise.resolve();
-    }
-    expect(harness.dialog.open).toHaveBeenCalledTimes(1);
-  }
-
-  it('selects a catalogued Image first, creates after the source Fragment and navigates to the reply', async () => {
+  it('creates a fragment without a Marquee after the source Fragment and navigates to the reply', async () => {
     const h = createHarness();
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
+    h.rpcService.addFragment$.and.returnValue(of({ ...createdFragment, imageId: null }));
+    await h.component.onAddFragmentClick();
 
-    const [, options] = h.dialog.open.calls.mostRecent().args;
-    expect(options.data.path$.value).toBe('/diary-1830/images');
-    expect(options.data.select).toBeTrue();
-    expect(options.data.selectionMode).toBe('catalogue-image');
-    expect(options.ariaLabel).toContain('Choose a catalogued Image');
-    expect(options.autoFocus).toBe('first-tabbable');
-    expect(options.restoreFocus).toBeTrue();
-    expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.addImageFragment$).not.toHaveBeenCalled();
-
-    h.closed$.next({
-      url: 'http://localhost/files/diary-1830/images/image.png',
-      name: 'image.png',
-      imageId: 101
-    });
-    h.closed$.complete();
-    await action;
-
-    expect(h.rpcService.addImageFragment$).toHaveBeenCalledTimes(1);
-    const request = h.rpcService.addImageFragment$.calls.mostRecent().args[0] as AddImageFragmentRequest;
-    expect(request).toEqual(new AddImageFragmentRequest(22, 1830, 2, 3, 1500, '', 101));
+    expect(h.dialog.open).not.toHaveBeenCalled();
+    expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
+    const request = h.rpcService.addFragment$.calls.mostRecent().args[0] as AddFragmentRequest;
+    expect(request).toEqual(AddFragmentRequest.withoutMarquee(22, 1830, 2, 3, 1500, ''));
+    expect(JSON.parse(JSON.stringify(request))).toEqual({ pageId: 22, year: 1830, month: 2, day: 3, sequence: 1500, text: '' });
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     expect(h.modelContext.setPageId).toHaveBeenCalledOnceWith(22);
     expect(h.modelContext.setFragmentId).toHaveBeenCalledOnceWith(84);
     expect(h.modelContext.setMarqueeId).toHaveBeenCalledOnceWith(null);
     expect(h.router.navigate).toHaveBeenCalledOnceWith(['/diary', 11, 22, 84]);
-    expect(h.alertService.info).toHaveBeenCalledWith('Image Fragment 84 added');
+    expect(h.alertService.info).toHaveBeenCalledWith('Fragment 84 added');
   });
 
-  it('sends no RPC and changes no selection when the chooser is cancelled', async () => {
+  it('suppresses a duplicate Add fragment click while the RPC is in flight', async () => {
     const h = createHarness();
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    h.closed$.next(undefined);
-    h.closed$.complete();
-    await action;
-
-    expect(h.rpcService.addImageFragment$).not.toHaveBeenCalled();
-    expect(h.modelContext.setPageId).not.toHaveBeenCalled();
-    expect(h.modelContext.setFragmentId).not.toHaveBeenCalled();
-    expect(h.modelContext.setMarqueeId).not.toHaveBeenCalled();
-  });
-
-  it('suppresses duplicate Add Image Fragment clicks while the chooser/RPC workflow is active', async () => {
-    const h = createHarness();
-    const first = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    await h.component.onAddImageFragmentClick();
-    expect(h.dialog.open).toHaveBeenCalledTimes(1);
-    expect(h.rpcService.addImageFragment$).not.toHaveBeenCalled();
-
-    h.closed$.next(undefined);
-    h.closed$.complete();
+    const reply$ = new Subject<Fragment>();
+    h.rpcService.addFragment$.and.returnValue(reply$.asObservable());
+    const first = h.component.onAddFragmentClick();
+    for (let i = 0; i < 4 && !h.rpcService.addFragment$.calls.any(); i++) await Promise.resolve();
+    await h.component.onAddFragmentClick();
+    expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
+    reply$.next({ ...createdFragment });
+    reply$.complete();
     await first;
+  });
+
+  it('warns and sends nothing without a valid page and day', async () => {
+    const h = createHarness();
+    h.selectedPage$.next(null);
+    await h.component.onAddFragmentClick();
+    expect(h.rpcService.addFragment$).not.toHaveBeenCalled();
+    expect(h.alertService.warning).toHaveBeenCalledWith(
+      'Select a fragment with a valid diary, page and day before adding a fragment.'
+    );
   });
 
   it('distinguishes authentication failure from a disabled authoring gate', async () => {
     const h = createHarness();
-    h.rpcService.addImageFragment$.and.returnValue(
-      throwError(() => new RpcError(401, 'Unauthorized'))
-    );
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    h.closed$.next({ url: '/files/image.png', name: 'image.png', imageId: 101 });
-    h.closed$.complete();
-    await action;
-
+    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(401, 'Unauthorized')));
+    await h.component.onAddFragmentClick();
     expect(h.alertService.error).toHaveBeenCalledWith(
-      'Your sign-in is no longer valid. Sign in again before adding an Image Fragment.'
-    );
-    expect(h.alertService.error).not.toHaveBeenCalledWith(
-      'ImageFragment authoring is disabled in this environment.'
-    );
-  });
-
-  it('aborts if the active Fragment changes while the chooser is open', async () => {
-    const h = createHarness();
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    h.selectedFragment$.next({ ...sourceFragment, id: 99 });
-    h.closed$.next({ url: '/files/image.png', name: 'image.png', imageId: 101 });
-    h.closed$.complete();
-    await action;
-
-    expect(h.rpcService.addImageFragment$).not.toHaveBeenCalled();
-    expect(h.alertService.warning).toHaveBeenCalledWith(
-      'The active fragment or page changed while choosing the image. No Image Fragment was created.'
+      'Your sign-in is no longer valid. Sign in again before adding a fragment.'
     );
   });
 
   it('surfaces a specific authoring-disabled message for responder 403 without retrying', async () => {
     const h = createHarness();
-    h.rpcService.addImageFragment$.and.returnValue(
-      throwError(() => new RpcError(403, 'ImageFragment writes disabled'))
-    );
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    h.closed$.next({ url: '/files/image.png', name: 'image.png', imageId: 101 });
-    h.closed$.complete();
-    await action;
-
-    expect(h.rpcService.addImageFragment$).toHaveBeenCalledTimes(1);
-    expect(h.alertService.error).toHaveBeenCalledWith(
-      'ImageFragment authoring is disabled in this environment.'
-    );
+    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(403, 'Fragment writes disabled')));
+    await h.component.onAddFragmentClick();
+    expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
+    expect(h.alertService.error).toHaveBeenCalledWith('Fragment authoring is disabled in this environment.');
   });
 
   it('does not automatically retry an ambiguous creation failure', async () => {
     const h = createHarness();
-    h.rpcService.addImageFragment$.and.returnValue(
-      throwError(() => new RpcError(500, 'Synthetic publication failure'))
-    );
-    const action = h.component.onAddImageFragmentClick();
-    await waitForDialogOpen(h);
-
-    h.closed$.next({ url: '/files/image.png', name: 'image.png', imageId: 101 });
-    h.closed$.complete();
-    await action;
-
-    expect(h.rpcService.addImageFragment$).toHaveBeenCalledTimes(1);
+    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(500, 'Synthetic publication failure')));
+    await h.component.onAddFragmentClick();
+    expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
     expect(h.alertService.error).toHaveBeenCalledWith(
-      'Could not confirm whether the Image Fragment was created. Refresh before retrying.'
+      'Could not confirm whether the fragment was created. Refresh before retrying.'
     );
   });
 });
 
 describe('FragmentComponent Image reference editing workflow', () => {
-  const imageFragment: ImageFragment = {
+  const imageFragment: Fragment = {
     id: 84,
     pageId: 22,
-    type: 'IMAGE',
     imageId: 101,
     marqueeId: null,
     year: 1830,
@@ -691,8 +613,8 @@ describe('FragmentComponent Image reference editing workflow', () => {
       open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      addImageFragment$: jasmine.createSpy('addImageFragment$'),
-      updateImageFragment$: jasmine.createSpy('updateImageFragment$').and.returnValue(of(84))
+      addFragment$: jasmine.createSpy('addFragment$'),
+      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(of(84))
     };
     const alertService = {
       info: jasmine.createSpy('info'),
@@ -762,7 +684,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
     expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
     expect(h.modelContext.getLiveFragment$).toHaveBeenCalledOnceWith(84);
-    const [updatedFragment, newImageId] = h.rpcService.updateImageFragment$.calls.mostRecent().args;
+    const [updatedFragment, newImageId] = h.rpcService.updateImageReference$.calls.mostRecent().args;
     expect(updatedFragment.version).toBe(8);
     expect(updatedFragment.id).toBe(84);
     expect(newImageId).toBe(202);
@@ -794,7 +716,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('does not lock or send an RPC when Image selection is cancelled', async () => {
@@ -807,7 +729,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('aborts without locking if selection changed while the chooser was open', async () => {
@@ -821,12 +743,12 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('uses failed-edit unlock fallback when responder rejects the Image mutation', async () => {
     const h = createEditHarness();
-    h.rpcService.updateImageFragment$.and.returnValue(
+    h.rpcService.updateImageReference$.and.returnValue(
       throwError(() => new RpcError(400, 'Stale update'))
     );
     const action = h.component.onSelectImageForFragmentClick();
@@ -844,7 +766,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
   it('surfaces an unconfirmed mutation failure without optimistically changing the retained Image reference', async () => {
     const h = createEditHarness();
-    h.rpcService.updateImageFragment$.and.returnValue(
+    h.rpcService.updateImageReference$.and.returnValue(
       throwError(() => new RpcError(500, 'Synthetic internal failure'))
     );
     const action = h.component.onSelectImageForFragmentClick();
@@ -868,7 +790,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     const [, options] = h.dialog.open.calls.mostRecent().args;
-    expect(options.data).toEqual({ fragmentId: 84, imageId: 101 });
+    expect(options.data).toEqual({ fragmentId: 84, imageId: 101, hasLink: false });
     expect(options.autoFocus).toBe('first-tabbable');
     expect(options.restoreFocus).toBeTrue();
 
@@ -877,7 +799,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    const [, newImageId] = h.rpcService.updateImageFragment$.calls.mostRecent().args;
+    const [, newImageId] = h.rpcService.updateImageReference$.calls.mostRecent().args;
     expect(newImageId).toBeNull();
     expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
     expect(h.fragmentLockService.unlockFragment).not.toHaveBeenCalled();
@@ -893,7 +815,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('aborts Clear Image if the reference changes during confirmation', async () => {
@@ -907,7 +829,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
   it('releases an acquired lock if retained state already has the requested Image', async () => {
@@ -923,7 +845,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     // The pre-lock selected Fragment still had 101, so a lock was acquired. The
     // post-lock retained value already had 202, so no update is sent.
     expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    expect(h.rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
     expect(h.fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(84, 'Image reference already current');
   });
 });

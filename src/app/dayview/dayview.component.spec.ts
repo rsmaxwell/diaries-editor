@@ -36,7 +36,7 @@ describe('DayviewComponent', () => {
       sequence: 1
     });
     catalogueImages = new Map();
-    rpcService = jasmine.createSpyObj<RpcService>('RpcService', ['updateFragment$', 'updateImageFragment$']);
+    rpcService = jasmine.createSpyObj<RpcService>('RpcService', ['updateFragment$', 'updateImageReference$']);
     fragmentLockService = jasmine.createSpyObj<FragmentLockService>('FragmentLockService', [
       'lockFragmentForEdit',
       'unlockFragmentAfterFailedEdit'
@@ -122,16 +122,14 @@ describe('DayviewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Select a fragment');
   });
 
-  it('presents MARQUEE and IMAGE Fragments in one ordered list with explicit type metadata', () => {
+  it('presents fragments with and without Images in one ordered list (0093-CHG: no type label)', () => {
     const imageWithReference: Fragment = {
       ...fragment(2, 2, '<p>Image entry</p>'),
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null
     };
     const imageWithoutReference: Fragment = {
       ...fragment(3, 3, '<p>Unattached image entry</p>'),
-      type: 'IMAGE',
       imageId: null,
       marqueeId: null
     };
@@ -144,19 +142,17 @@ describe('DayviewComponent', () => {
     const items = Array.from(fixture.nativeElement.querySelectorAll('.fragment-item')) as HTMLElement[];
     expect(items).toHaveSize(3);
     expect(items.map(item => item.dataset['fragmentId'])).toEqual(['1', '2', '3']);
-    expect(items.map(item => item.querySelector('.fragment-type')?.textContent?.trim())).toEqual([
-      'MARQUEE', 'IMAGE', 'IMAGE'
-    ]);
+    expect(items.map(item => item.querySelector('.fragment-type'))).toEqual([null, null, null]);
     expect(items[1].querySelector('.fragment-image-reference')?.textContent?.trim()).toBe('Image ID: 101');
-    expect(items[2].querySelector('.fragment-image-reference')?.textContent?.trim()).toBe('No Image selected');
-    expect(items[1].querySelector('.fragment-link')?.getAttribute('aria-label')).toBe('Open IMAGE fragment 2');
+    expect(items[2].querySelector('.fragment-image-reference')).toBeNull();
+    expect(items[1].querySelector('.fragment-link')?.getAttribute('aria-label')).toBe('Open fragment 2');
   });
 
   it('renders each catalogued IMAGE immediately under its header, independently of selection', async () => {
     const first: Fragment = { ...fragment(23, 2, '<p>First caption</p>'),
-      type: 'IMAGE', imageId: 101, marqueeId: null };
+      imageId: 101, marqueeId: null };
     const second: Fragment = { ...fragment(24, 3, '<p>Second caption</p>'),
-      type: 'IMAGE', imageId: 202, marqueeId: null };
+      imageId: 202, marqueeId: null };
     fragments$.next([fragment(22, 1, '<p>Legacy transcription</p>'), second, first]);
     fixture.detectChanges();
     catalogueImages.get(101)!.next(catalogueImage(101, 'diary-one/images/first map.jpg'));
@@ -188,7 +184,7 @@ describe('DayviewComponent', () => {
 
   it('keeps an external image click separate from fragment navigation', async () => {
     const entry: Fragment = {
-      ...fragment(23, 1, '<p>Link test</p>'), type: 'IMAGE', imageId: 101,
+      ...fragment(23, 1, '<p>Link test</p>'), imageId: 101,
       imageLinkUrl: 'https://example.org/map?x=1&y=2#part', marqueeId: null
     };
     fragments$.next([entry]);
@@ -208,7 +204,7 @@ describe('DayviewComponent', () => {
 
   it('does not make an IMAGE clickable when its stored external URL is unsafe', async () => {
     const entry: Fragment = {
-      ...fragment(23, 1), type: 'IMAGE', imageId: 101,
+      ...fragment(23, 1), imageId: 101,
       imageLinkUrl: 'javascript:alert(1)', marqueeId: null
     };
     fragments$.next([entry]);
@@ -223,7 +219,7 @@ describe('DayviewComponent', () => {
 
   it('shows a non-clickable unavailable state for an unresolved catalogue reference', async () => {
     fragments$.next([{
-      ...fragment(23, 1, '<p>Keep this text</p>'), type: 'IMAGE', imageId: 999,
+      ...fragment(23, 1, '<p>Keep this text</p>'), imageId: 999,
       marqueeId: null
     }]);
     fixture.detectChanges();
@@ -285,7 +281,6 @@ describe('DayviewComponent', () => {
     const imageFragment: Fragment = {
       ...fragment(84, 2),
       pageId: 99,
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null
     };
@@ -334,7 +329,6 @@ describe('DayviewComponent', () => {
   it('reorders an IMAGE Fragment through the ordinary preserve path with imageId omitted on the wire request', async () => {
     const imageFragment: Fragment = {
       ...fragment(3, 3),
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null
     };
@@ -346,10 +340,9 @@ describe('DayviewComponent', () => {
     await component.drop(dropEvent(2, 0));
 
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageFragment$).not.toHaveBeenCalled();
+    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
     const payload = rpcService.updateFragment$.calls.mostRecent().args[0];
-    expect(payload.type).toBe('IMAGE');
     expect(payload.imageId).toBe(101);
     expect(payload.sequence).toBe(-999);
 
@@ -361,7 +354,6 @@ describe('DayviewComponent', () => {
   it('accepts retained normalisation for mixed MARQUEE/IMAGE chronology without changing Image references', async () => {
     const imageA: Fragment = {
       ...fragment(2, 2),
-      type: 'IMAGE',
       imageId: 101,
       marqueeId: null,
       version: 4
@@ -369,7 +361,6 @@ describe('DayviewComponent', () => {
     const marquee = fragment(1, 1);
     const imageB: Fragment = {
       ...fragment(3, 3),
-      type: 'IMAGE',
       imageId: 202,
       marqueeId: null,
       version: 8
@@ -468,7 +459,6 @@ describe('DayviewComponent', () => {
     return {
       id,
       pageId: 77,
-      type: 'MARQUEE',
       marqueeId: id + 100,
       year,
       month,

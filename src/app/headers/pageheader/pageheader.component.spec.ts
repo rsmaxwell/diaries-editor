@@ -20,7 +20,7 @@ describe('PageheaderComponent', () => {
   let fixture: ComponentFixture<PageheaderComponent>;
 
   const selectedFragment$ = new BehaviorSubject<any>({
-    id: 33, pageId: 22, type: 'MARQUEE', marqueeId: 44,
+    id: 33, pageId: 22, marqueeId: 44,
     year: 1830, month: 2, day: 3, sequence: 1000
   });
   const selectedPage$ = new BehaviorSubject<any>({ id: 22, diaryId: 11 });
@@ -39,7 +39,7 @@ describe('PageheaderComponent', () => {
   beforeEach(async () => {
     modelContext.selectedDiary$.next({ id: 11, name: 'diary-1830' });
     selectedFragment$.next({
-      id: 33, pageId: 22, type: 'MARQUEE', marqueeId: 44,
+      id: 33, pageId: 22, marqueeId: 44,
       year: 1830, month: 2, day: 3, sequence: 1000
     });
     selectedPage$.next({ id: 22, diaryId: 11 });

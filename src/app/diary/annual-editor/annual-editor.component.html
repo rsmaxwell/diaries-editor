@@ -29,38 +29,30 @@
         </button>
         <article class="fragment-body">
           <p class="fragment-metadata">
-            <span class="fragment-type" [class.fragment-type--image]="fragment.type === 'IMAGE'">{{ fragment.type }}</span>
             <span>Fragment {{ fragment.id }}</span>
             <span>Position {{ fragment.sequence }}</span>
-            @if (fragment.type === 'IMAGE') { <span>Catalogue Image {{ fragment.imageId }}</span> }
+            @if (fragment.imageId) { <span>Catalogue Image {{ fragment.imageId }}</span> }
           </p>
           @if (editingId === fragment.id) {
-            @if (fragment.type === 'IMAGE') {
-              <label for="annual-edit-image-link">Optional image link</label>
+            <label for="annual-edit-text">Editorial text</label>
+            <quill-editor id="annual-edit-text" [(ngModel)]="editText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onEditQuillCreated($event)" aria-label="Edit annual editorial text"></quill-editor>
+            <p class="html-count" [class.over-limit]="(editText || '').length > maxHtmlLength">
+              HTML: {{ (editText || '').length }} / {{ maxHtmlLength }} characters
+            </p>
+            @if (fragment.imageId) {
+              <label for="annual-edit-image-link">Link</label>
               <input id="annual-edit-image-link" type="url" [(ngModel)]="editImageLinkUrl"
                 [disabled]="signOutSuspended || busy" aria-label="Edit annual Image link" />
-            } @else {
-              <label for="annual-edit-text">Editorial text</label>
-              <quill-editor id="annual-edit-text" [(ngModel)]="editText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onEditQuillCreated($event)" aria-label="Edit annual editorial text"></quill-editor>
-            }
-            @if (fragment.type === 'TEXT') {
-              <p class="html-count" [class.over-limit]="(editText || '').length > maxHtmlLength">
-                HTML: {{ (editText || '').length }} / {{ maxHtmlLength }} characters
-              </p>
             }
             @if (saveError) { <p class="save-error" role="alert">{{ saveError }}</p> }
             @if (busy) { <p role="status">Saving…</p> }
-            <button type="button" [disabled]="contextConflict || signOutSuspended || busy || (fragment.type === 'TEXT' && (editText || '').length > maxHtmlLength)" (click)="save(fragment)">Save</button>
+            <button type="button" [disabled]="contextConflict || signOutSuspended || busy || (editText || '').length > maxHtmlLength" (click)="save(fragment)">Save</button>
             <button type="button" [disabled]="signOutSuspended || busy" (click)="cancel()">Cancel</button>
           } @else {
-            @if (fragment.type === 'IMAGE') {
-              <span>Image caption and alternative text are managed in the Image Catalogue.</span>
-              @if (fragment.imageLinkUrl) { <span> Link: {{ fragment.imageLinkUrl }}</span> }
-              <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="beginEdit(fragment)">Edit image link</button>
-            } @else {
-              <div class="annual-editor-preview" [annualQuillPreview]="fragment.text"></div>
-              <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="beginEdit(fragment)">Edit text</button>
-            }
+            <div class="annual-editor-preview" [annualQuillPreview]="fragment.text"></div>
+            @if (fragment.imageId) { <span>Image caption and alternative text are managed in the Image Catalogue.</span> }
+            @if (fragment.imageLinkUrl) { <span> Link: {{ fragment.imageLinkUrl }}</span> }
+            <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="beginEdit(fragment)">Edit</button>
             <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="delete(fragment)">Delete</button>
           }
         </article>
@@ -73,21 +65,29 @@
   </ol>
   <fieldset [disabled]="signOutSuspended || busy || editingId !== null">
     <legend>Add annual Fragment</legend>
-    <label>Type <select [(ngModel)]="newType">
-      <option value="TEXT">Text</option><option value="IMAGE">Image</option>
-    </select></label>
-    @if (newType === 'IMAGE') {
-      <label>Catalogue Image ID <input type="number" min="1" step="1" [(ngModel)]="newImageId" /></label>
-      <label>Optional external link <input type="url" [(ngModel)]="newImageLinkUrl" /></label>
-    }
-    @if (newType === 'TEXT') {
-      <label for="annual-new-text">Editorial text</label>
-      <quill-editor id="annual-new-text" [(ngModel)]="newText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onQuillCreated($event)" aria-label="New annual editorial text"></quill-editor>
-      <p class="html-count" [class.over-limit]="(newText || '').length > maxHtmlLength">
-        HTML: {{ (newText || '').length }} / {{ maxHtmlLength }} characters
-      </p>
-    }
-    <button type="button" [disabled]="contextConflict || newType === 'TEXT' && (newText || '').length > maxHtmlLength" (click)="add()">Add {{ newType }} Fragment</button>
-    <button type="button" [disabled]="!hasNewDraft()" (click)="discardNewDraft()">Discard new draft</button>
+    <label for="annual-new-text">Editorial text</label>
+    <quill-editor id="annual-new-text" [(ngModel)]="newText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onQuillCreated($event)" aria-label="New annual editorial text"></quill-editor>
+    <p class="html-count" [class.over-limit]="(newText || '').length > maxHtmlLength">
+      HTML: {{ (newText || '').length }} / {{ maxHtmlLength }} characters
+    </p>
+    <div class="new-image" role="group" aria-label="Optional catalogue Image">
+      @if (newImageId !== null) {
+        <p class="new-image-choice">Image: {{ newImageId }}{{ newImageLabel ? ' — ' + newImageLabel : '' }}</p>
+      }
+      <div class="new-image-actions">
+        <button type="button" (click)="chooseNewImage()">{{ newImageId !== null ? 'Change image…' : 'Select image…' }}</button>
+        @if (newImageId !== null) {
+          <button type="button" (click)="clearNewImage()">Clear image</button>
+        }
+      </div>
+      @if (newImageId !== null) {
+        <!-- 0093-CHG: the link is the Image's click-through, so it is offered only with an Image. -->
+        <label class="new-image-link">Link <input type="url" [(ngModel)]="newImageLinkUrl" /></label>
+      }
+    </div>
+    <div class="new-actions">
+      <button type="button" [disabled]="contextConflict || (newText || '').length > maxHtmlLength" (click)="add()">Add Fragment</button>
+      <button type="button" [disabled]="!hasNewDraft()" (click)="discardNewDraft()">Discard new draft</button>
+    </div>
   </fieldset>
 </section>
