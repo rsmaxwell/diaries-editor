@@ -4,6 +4,17 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { Fragment, UpdateFragmentRequest } from '../../model/fragment';
 import { TextPanelComponent } from './text-panel.component';
 import { TEXT_EDITOR_MODULES } from '../quill-text-toolbar';
+import { DraftStore } from '../../drafts/draft-store';
+
+class MemoryStorage implements Storage {
+  private data = new Map<string, string>();
+  get length(): number { return this.data.size; }
+  clear(): void { this.data.clear(); }
+  getItem(key: string): string | null { return this.data.get(key) ?? null; }
+  key(index: number): string | null { return [...this.data.keys()][index] ?? null; }
+  removeItem(key: string): void { this.data.delete(key); }
+  setItem(key: string, value: string): void { this.data.set(key, value); }
+}
 
 describe('TextPanelComponent', () => {
   it('uses the shared annual toolbar without the inline image control', () => {
@@ -28,7 +39,7 @@ describe('TextPanelComponent', () => {
     ...overrides
   });
 
-  function createComponent(updateResult$ = new Subject<Fragment>(), signOut?: EditorSignOutService) {
+  function createComponent(updateResult$ = new Subject<Fragment>(), signOut?: EditorSignOutService, drafts?: DraftStore) {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(null);
     const selectedDiary$ = new BehaviorSubject({ id: 3, version: 1, sequence: 3, name: 'diary-1831' });
     const rpcService = {
@@ -62,7 +73,8 @@ describe('TextPanelComponent', () => {
           files: 'files'
         })
       } as any,
-      signOut
+      signOut,
+      drafts
     );
 
     return { component, rpcService, updateResult$, selectedFragment$, fragmentLockService };
@@ -867,6 +879,97 @@ describe('TextPanelComponent', () => {
     await component.copyDraft();
     expect(component.conflictActionMessage).toContain('Could not copy');
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    component.ngOnDestroy();
+  });
+
+  // ---------------------------------------------------------------------------
+  // 0070-FEAT: drafts kept in this tab
+  // ---------------------------------------------------------------------------
+
+  async function draftLeftInTab(drafts: DraftStore): Promise<void> {
+    const first = createComponent(new Subject<Fragment>(), undefined, drafts);
+    first.component.ngOnInit();
+    first.selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    first.component.form.get('body')!.setValue('<p>My draft</p>', { emitEvent: false });
+    first.component.onDateSelected({ value: new Date(1942, 7, 10) } as any); // stores the draft
+    await settle();
+    first.component.ngOnDestroy(); // reload, authentication loss or leaving the page
+  }
+
+  it('restores a draft left in this tab and saves it by re-taking the lock (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await draftLeftInTab(drafts);
+    expect(drafts.get(7, 'fragment', 17)?.baseVersion).toBe(4);
+
+    const updateResult$ = new Subject<Fragment>();
+    const { component, selectedFragment$, rpcService } = createComponent(updateResult$, undefined, drafts);
+    component.ngOnInit();
+    selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    expect(component.fragment?.day).toBe(10);
+    expect(component.hasEdits).toBeTrue();
+    expect(component.draftRestored).toBeTrue();
+    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.lockExpired).toBeTrue();
+
+    const saving = component.onSave();
+    await settle();
+    expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
+    const sent = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
+    expect(sent.day).toBe(10);
+    expect(sent.version).toBe(4);
+    updateResult$.next(fragment({ version: 5, day: 10, text: '<p>My draft</p>', lock: null }));
+    expect(await saving).toBeTrue();
+    expect(drafts.get(7, 'fragment', 17)).toBeNull();
+    expect(component.draftRestored).toBeFalse();
+    component.ngOnDestroy();
+  });
+
+  it('shows a draft from an older version as a conflict and never saves it (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await draftLeftInTab(drafts);
+    const { component, selectedFragment$, rpcService } = createComponent(new Subject<Fragment>(), undefined, drafts);
+    component.ngOnInit();
+    selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>', lock: null }));
+    await settle();
+    expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
+    expect(component.retainedEditConflict).toBeTrue();
+    expect(component.fragment?.version).toBe(4);
+    expect(await component.onSave()).toBeFalse();
+    expect(rpcService.updateFragment$).not.toHaveBeenCalled();
+
+    component.refreshFromServer(); // Discard and load latest
+    expect(component.form.get('body')!.value).toBe('<p>Other edit</p>');
+    expect(drafts.get(7, 'fragment', 17)).toBeNull();
+    component.ngOnDestroy();
+  });
+
+  it('does not offer another user the draft (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await draftLeftInTab(drafts);
+    drafts.retainOnly(8); // another user signs in within the tab
+    const { component, selectedFragment$ } = createComponent(new Subject<Fragment>(), undefined, drafts);
+    component.ngOnInit();
+    selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    expect(component.form.get('body')!.value).toBe('<p>Original text</p>');
+    expect(component.hasEdits).toBeFalse();
+    expect(component.draftRestored).toBeFalse();
+    component.ngOnDestroy();
+  });
+
+  it('forgets a draft identical to the saved text (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    drafts.put(7, 'fragment', 17, 4, { html: '<p>Original text</p>', year: 1942, month: 8, day: 9 });
+    const { component, selectedFragment$ } = createComponent(new Subject<Fragment>(), undefined, drafts);
+    component.ngOnInit();
+    selectedFragment$.next(fragment({ lock: null }));
+    await settle();
+    expect(component.hasEdits).toBeFalse();
+    expect(component.draftRestored).toBeFalse();
+    expect(drafts.get(7, 'fragment', 17)).toBeNull();
     component.ngOnDestroy();
   });
 

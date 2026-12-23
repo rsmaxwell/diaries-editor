@@ -25,6 +25,15 @@ import { FragmentLockService } from '../fragment-lock.service';
 import { ConfigService } from '../../config/config.service';
 import { buildLegacyImageBaseUrl, resolveLegacyFragmentHtml, restoreLegacyFragmentHtml } from '../../utilities/legacy-fragment-html.pipe';
 import { FragmentActionsComponent, FragmentImageReferenceComponent } from '../panel-actions.component';
+import { DraftStore } from '../../drafts/draft-store';
+
+/** 0070: what is kept of an unsaved transcription/date edit. */
+export interface FragmentDraft {
+  html: string;
+  year: number;
+  month: number;
+  day: number;
+}
 
 @Component({
   selector: 'app-text-panel',
@@ -70,6 +79,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
   retainedEditConflict = false;
   /** 0069 E5: feedback for the Copy and Refresh conflict actions. */
   conflictActionMessage: string | null = null;
+  /** 0070: unsaved changes from earlier in this tab were put back into the editor. */
+  draftRestored = false;
   private saveFragmentIdInFlight: number | null = null;
   /**
    * 0069 E1: refresh the lock while the user types. The Responder expires a lock
@@ -116,7 +127,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     private router: Router,
     private fragmentLockService: FragmentLockService,
     private configService: ConfigService,
-    private signOutService?: EditorSignOutService
+    private signOutService?: EditorSignOutService,
+    private drafts?: DraftStore
   ) {
     this.unregisterSignOut = this.signOutService?.register({
       freeze: () => {
@@ -236,6 +248,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
         console.log(`TextPanelComponent: we are leaving fragment.id=${leaving?.id}`);
 
         if (switchingFragment) {
+          // 0070: keep the latest keystrokes of the fragment being left.
+          this.persistDraft();
           /*
            * If an update for the fragment we are leaving is already in flight,
            * do not race that update with a separate unlock RPC. UpdateFragment
@@ -260,6 +274,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
 
         if (switchingFragment) {
           this.saveError = null;
+          this.draftRestored = false;
           this.retainedEditConflict = false;
           this.conflictActionMessage = null;
           this.lockHeldForFragmentId = null;
@@ -300,6 +315,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
         this.formattedDate = df.formattedDate;
         this.isDateValid = df.isDateValid;
 
+        if (switchingFragment && fragment) this.restoreDraft(fragment);
+
         this.updateEditorReadOnlyState();
         // Do not release an already-owned lock merely because its retained
         // state arrived; only an edit/undo or a completed RPC triggers release.
@@ -316,11 +333,67 @@ export class TextPanelComponent implements OnInit, OnDestroy {
         this.inputSinceLockRefresh = true;
         this.reconcileFragmentLock();
       });
+
+    // 0070: keep the unsaved draft in this tab so a reload or a new sign-in can restore it.
+    bodyCtrl.valueChanges
+      .pipe(auditTime(300), takeUntil(this.destroy$))
+      .subscribe(() => this.persistDraft());
+  }
+
+  /** 0070: store (or, with no edits left, forget) this fragment's draft. */
+  private persistDraft(): void {
+    const fragment = this.fragment;
+    if (!this.drafts || !fragment || this.destroyed) return;
+    const userId = this.accessTokenService.userId;
+    if (!this.hasEdits) {
+      if (!this.retainedEditConflict) this.drafts.remove(userId, 'fragment', fragment.id);
+      return;
+    }
+    this.drafts.put<FragmentDraft>(userId, 'fragment', fragment.id, fragment.version ?? null, {
+      html: (this.form.get('body')!.value as string) ?? '',
+      year: fragment.year || 0,
+      month: fragment.month || 0,
+      day: fragment.day || 0
+    });
+  }
+
+  /**
+   * 0070: put back a draft left in this tab (reload, authentication loss, or
+   * leaving the fragment). A draft started from an older version than the
+   * server's is shown as a conflict and is never saved over the newer version.
+   */
+  private restoreDraft(fragment: Fragment): void {
+    const userId = this.accessTokenService.userId;
+    const draft = this.drafts?.get<FragmentDraft>(userId, 'fragment', fragment.id);
+    if (!draft || this.fragment?.id !== fragment.id) return;
+    const payload = draft.payload;
+    this.form.get('body')!.setValue(payload.html ?? '', { emitEvent: false, emitModelToViewChange: true });
+    this.fragment.year = payload.year || 0;
+    this.fragment.month = payload.month || 0;
+    this.fragment.day = payload.day || 0;
+    const df = new DateFormatter(this.fragment.year, this.fragment.month, this.fragment.day);
+    this.formattedDate = df.formattedDate;
+    this.isDateValid = df.isDateValid;
+    if (!this.hasEdits) {
+      this.drafts!.remove(userId, 'fragment', fragment.id);
+      return;
+    }
+    if (draft.baseVersion != null && draft.baseVersion !== fragment.version) {
+      // Keep the draft's own baseline: a Save would be refused as stale anyway.
+      this.fragment.version = draft.baseVersion;
+      this.retainedEditConflict = true;
+    }
+    this.draftRestored = true;
+    // No lock is taken on restore (0069 E2); the next input or Save takes it (0069 E3 path).
+    this.lockHeldForFragmentId = fragment.id;
   }
 
   ngOnDestroy(): void {
     console.log(`TextPanelComponent.ngOnDestroy`);
 
+    // 0070: keep the latest keystrokes (reload, authentication loss, leaving the page).
+    // After a voluntary sign-out the DraftStore refuses writes until the next sign-in.
+    this.persistDraft();
     this.destroyed = true;
     this.stopLockRefresh();
     this.unregisterSignOut?.();
@@ -439,6 +512,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     }
 
     this.inputSinceLockRefresh = true;
+    this.draftRestored = false;
     this.fragment.year = newDate.getFullYear();
     this.fragment.month = newDate.getMonth() + 1;
     this.fragment.day = newDate.getDate();
@@ -458,6 +532,7 @@ export class TextPanelComponent implements OnInit, OnDestroy {
      * but that existing logic only watches bodyCtrl.valueChanges.
      */
     this.reconcileFragmentLock();
+    this.persistDraft();
   }
 
   /** true if either the body or the date has been edited */
@@ -570,6 +645,10 @@ export class TextPanelComponent implements OnInit, OnDestroy {
           this.failedUnlocks.delete(savedFragmentId);
           if (this.fragment?.id === savedFragmentId) {
             this.markFragmentUnlocked();
+            this.draftRestored = false;
+            this.persistDraft(); // 0070: forgets the draft unless newer edits were typed meanwhile
+          } else {
+            this.drafts?.remove(this.accessTokenService.userId, 'fragment', savedFragmentId);
           }
           resolve(true);
         },
@@ -866,6 +945,8 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     this.retainedEditConflict = false;
     this.saveError = null;
     this.conflictActionMessage = null;
+    this.draftRestored = false;
+    this.drafts?.remove(this.accessTokenService.userId, 'fragment', latest.id); // 0070: discarded
     this.failedLockForFragmentId = null;
     if (!this.isLockedByMe) {
       this.lockHeldForFragmentId = null;

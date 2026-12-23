@@ -61,6 +61,19 @@ describe('SignOutActionService', () => {
     expect(dialog.open.calls.mostRecent().args[1]?.panelClass).toBe('sign-out-confirmation');
   });
 
+  it('0070: clears drafts only after a completed sign-out', async () => {
+    const drafts = jasmine.createSpyObj('DraftStore', ['clear']);
+    const location = { prepareExternalUrl: (url: string) => '/diaries-editor' + url } as Location;
+    const document = { defaultView: { location: { replace } } } as unknown as Document;
+    action = new SignOutActionService(coordinator, dialog, tokens, router, alerts, location, document, drafts);
+    dirty = true; choose('cancel');
+    expect(await action.requestSignOut()).toBeFalse();
+    expect(drafts.clear).not.toHaveBeenCalled();
+    choose('discard');
+    expect(await action.requestSignOut()).toBeTrue();
+    expect(drafts.clear).toHaveBeenCalledTimes(1);
+  });
+
   it('discards only on successful teardown without saving', async () => {
     dirty = true; choose('discard');
     expect(await action.requestSignOut()).toBeTrue();

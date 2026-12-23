@@ -21,6 +21,16 @@ import { FragmentReorderService } from '../../fragment/fragment-reorder.service'
 import { EditorSignOutService } from '../../user/signout/editor-sign-out.service';
 import { AlertService } from '../../alerts/alert.service';
 import { alertText, describeRpcError, escapeHtml } from '../../utilities/rpc-reason';
+import { DraftStore } from '../../drafts/draft-store';
+import { AccessTokenService } from '../../user/token/accessTokenService';
+
+/** 0070: what is kept of an unsaved annual fragment (new or being edited). */
+export interface AnnualDraft {
+  text: string;
+  imageId: number | null;
+  imageLabel: string;
+  linkUrl: string;
+}
 
 /** Year-owned editorial material; deliberately distinct from Page/Marquee editing. */
 @Component({
@@ -71,6 +81,11 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   private originalEditFragment: Fragment | null = null;
   contextConflict = false;
   private deferredDiaryChange = false;
+  /** 0070: a new-fragment draft left earlier in this tab was put back. */
+  newDraftRestored = false;
+  /** 0070: annual fragments in the current group with an unsaved edit kept in this tab. */
+  storedEditIds = new Set<number>();
+  private draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   private get preserveContext(): boolean {
     return this.signOutSuspended || this.busy || this.hasUnsavedEditsForSignOut();
@@ -92,6 +107,8 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     this.newImageId = null;
     this.newImageLabel = '';
     this.newImageLinkUrl = '';
+    this.newDraftRestored = false;
+    this.persistDrafts(); // 0070: discarded
     if (this.deferredDiaryChange) this.applyDiaryChange();
   }
 
@@ -104,10 +121,122 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   }
 
   hasUnsavedEditsForSignOut(): boolean {
+    return this.hasNewDraft() || this.hasEditChanges();
+  }
+
+  private hasEditChanges(): boolean {
     const original = this.originalEditFragment;
-    return this.hasNewDraft() || (this.editingId !== null && (!original ||
+    return this.editingId !== null && (!original ||
       this.editImageLinkUrl.trim() !== (original.imageLinkUrl ?? '') ||
-      this.editImageId !== (original.imageId ?? null) || !this.isTextUnchanged()));
+      this.editImageId !== (original.imageId ?? null) || !this.isTextUnchanged());
+  }
+
+  // ---------------------------------------------------------------------------
+  // 0070-FEAT: drafts kept in this tab
+  // ---------------------------------------------------------------------------
+
+  private get userId(): number | null {
+    return this.accessToken?.userId ?? null;
+  }
+
+  private newDraftKey(): string {
+    return `${this.diaryId}/${this.year}/${this.placement}/new`;
+  }
+
+  private editDraftKey(fragmentId: number): string {
+    return `edit/${fragmentId}`;
+  }
+
+  /** Called on every change to a buffer; stores shortly afterwards. */
+  scheduleDraftSave(): void {
+    if (!this.drafts) return;
+    if (this.draftSaveTimer !== null) clearTimeout(this.draftSaveTimer);
+    this.draftSaveTimer = setTimeout(() => {
+      this.draftSaveTimer = null;
+      this.persistDrafts();
+    }, 300);
+  }
+
+  /** Store (or, with nothing left unsaved, forget) the new-fragment draft and the open edit. */
+  persistDrafts(): void {
+    if (!this.drafts) return;
+    if (this.draftSaveTimer !== null) {
+      clearTimeout(this.draftSaveTimer);
+      this.draftSaveTimer = null;
+    }
+    const userId = this.userId;
+    if (this.hasNewDraft()) {
+      this.drafts.put<AnnualDraft>(userId, 'annual', this.newDraftKey(), null, {
+        text: this.newText ?? '', imageId: this.newImageId, imageLabel: this.newImageLabel, linkUrl: this.newImageLinkUrl
+      });
+    } else {
+      this.drafts.remove(userId, 'annual', this.newDraftKey());
+    }
+    const original = this.originalEditFragment;
+    if (this.editingId !== null && original) {
+      if (this.hasEditChanges()) {
+        this.drafts.put<AnnualDraft>(userId, 'annual', this.editDraftKey(this.editingId), original.version ?? null, {
+          text: this.editText ?? '', imageId: this.editImageId, imageLabel: this.editImageLabel, linkUrl: this.editImageLinkUrl
+        });
+        this.storedEditIds.add(this.editingId);
+      } else if (!this.contextConflict) {
+        this.forgetEditDraft(this.editingId);
+      }
+    }
+  }
+
+  private forgetEditDraft(fragmentId: number): void {
+    this.drafts?.remove(this.userId, 'annual', this.editDraftKey(fragmentId));
+    this.storedEditIds.delete(fragmentId);
+  }
+
+  private restoreNewDraft(): void {
+    if (!this.drafts || this.hasNewDraft()) return;
+    const draft = this.drafts.get<AnnualDraft>(this.userId, 'annual', this.newDraftKey());
+    if (!draft) return;
+    const p = draft.payload;
+    this.newText = p.text ?? '';
+    this.newImageId = p.imageId ?? null;
+    this.newImageLabel = this.newImageId !== null ? (p.imageLabel ?? '') : '';
+    this.newImageLinkUrl = this.newImageId !== null ? (p.linkUrl ?? '') : '';
+    this.newDraftRestored = this.hasNewDraft();
+    if (!this.newDraftRestored) this.drafts.remove(this.userId, 'annual', this.newDraftKey());
+  }
+
+  private refreshStoredEdits(): void {
+    this.storedEditIds = new Set(this.drafts ? this.fragments
+      .filter(f => f.id !== this.editingId && this.drafts!.get(this.userId, 'annual', this.editDraftKey(f.id)))
+      .map(f => f.id) : []);
+  }
+
+  /**
+   * Open the fragment for editing and put back the unsaved edit kept in this tab.
+   * If the fragment changed on the server since, the edit is shown but cannot be saved (owner decision D3).
+   */
+  async resumeStoredEdit(fragment: Fragment): Promise<void> {
+    const draft = this.drafts?.get<AnnualDraft>(this.userId, 'annual', this.editDraftKey(fragment.id));
+    if (!draft) {
+      this.storedEditIds.delete(fragment.id);
+      return;
+    }
+    await this.beginEdit(fragment);
+    if (this.editingId !== fragment.id) return;
+    const p = draft.payload;
+    this.editText = p.text ?? '';
+    this.editImageId = p.imageId ?? null;
+    this.editImageLabel = this.editImageId !== null ? (p.imageLabel ?? '') : '';
+    this.editImageLinkUrl = this.editImageId !== null ? (p.linkUrl ?? '') : '';
+    if (draft.baseVersion != null && draft.baseVersion !== fragment.version) {
+      this.contextConflict = true;
+      this.saveError = 'This annual fragment changed on the server after your unsaved edit was made. '
+        + 'Your edit is shown but cannot be saved: copy your text, then Cancel to load the latest version.';
+    }
+  }
+
+  /** Explicit discard of an unsaved edit kept in this tab. */
+  discardStoredEdit(fragment: Fragment): void {
+    if (this.signOutSuspended || this.busy) return;
+    this.forgetEditDraft(fragment.id);
   }
 
   private async saveForSignOut(): Promise<void> {
@@ -156,7 +285,9 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     private alerts: AlertService,
     private reorder: FragmentReorderService,
     signOut?: EditorSignOutService,
-    private dialog?: Dialog
+    private dialog?: Dialog,
+    private drafts?: DraftStore,
+    private accessToken?: AccessTokenService
   ) {
     this.unregisterSignOut = signOut?.register({
       freeze: () => this.suspendForSignOut(),
@@ -279,6 +410,8 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   private subscribeToGroup(): void {
     this.activeSubscription.next();
     this.fragments = [];
+    this.storedEditIds.clear();
+    this.restoreNewDraft();
     if (!Number.isSafeInteger(this.diaryId) || this.diaryId <= 0 ||
         !Number.isSafeInteger(this.year) || this.year < 1 || this.year > 9999) return;
     const year = this.year;
@@ -311,7 +444,10 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
         return;
       }
     }
-    if (!this.contextConflict) this.fragments = next;
+    if (!this.contextConflict) {
+      this.fragments = next;
+      this.refreshStoredEdits();
+    }
   }
 
   async add(forSignOut = false): Promise<boolean> {
@@ -333,6 +469,8 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       this.newImageId = null;
       this.newImageLabel = '';
       this.newImageLinkUrl = '';
+      this.newDraftRestored = false;
+      this.persistDrafts(); // 0070: saved, so the draft is forgotten
       return true;
     } catch (err) { this.alerts.error(alertText(err, 'Could not add the fragment')); return false; }
     finally { this.finishOperation(); }
@@ -348,6 +486,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     if (!chosen) return;
     this.newImageId = chosen.id;
     this.newImageLabel = chosen.label;
+    this.persistDrafts();
   }
 
   /** 0093-CHG: choose, change or clear the Image of the annual fragment being edited. */
@@ -357,6 +496,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     if (!chosen) return;
     this.editImageId = chosen.id;
     this.editImageLabel = chosen.label;
+    this.persistDrafts();
   }
 
   /** Clearing the Image also clears the link: a link needs an Image. */
@@ -364,6 +504,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     this.editImageId = null;
     this.editImageLabel = '';
     this.editImageLinkUrl = '';
+    this.persistDrafts();
   }
 
   /** The catalogue-image dialog used by Select image on page fragments; null if cancelled or refused. */
@@ -404,6 +545,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     this.newImageId = null;
     this.newImageLabel = '';
     this.newImageLinkUrl = '';
+    this.persistDrafts();
   }
 
   async beginEdit(fragment: Fragment): Promise<void> {
@@ -464,6 +606,7 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
       this.editingId = null;
       this.editQuill = null;
       this.stopLockRefresh();
+      this.forgetEditDraft(fragment.id); // 0070: saved
       return true;
     } catch (err) {
       this.saveError = `Unable to save fragment ${fragment.id}. ${describeRpcError(err)} Your changes have not been saved.`;
@@ -485,7 +628,9 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
     if (this.signOutSuspended || this.busy || this.editingId === null) return;
     this.busy = true;
     try {
+      const cancelledId = this.editingId;
       if (!this.editLockHeld || await this.locks.unlockFragment(this.editingId, 'cancel annual edit')) {
+        this.forgetEditDraft(cancelledId); // 0070: Cancel discards the edit
         this.editLockHeld = false;
         this.editingId = null;
         this.stopLockRefresh();
@@ -568,6 +713,9 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // 0070: keep the latest changes (reload, authentication loss, leaving the page).
+    // After a voluntary sign-out the DraftStore refuses writes until the next sign-in.
+    this.persistDrafts();
     this.stopLockRefresh();
     this.unregisterSignOut?.();
     for (const stop of this.imageInsertionGuards.values()) stop();

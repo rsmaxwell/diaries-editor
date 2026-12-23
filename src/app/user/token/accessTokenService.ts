@@ -3,6 +3,7 @@ import { BehaviorSubject } from "rxjs";
 import { TokenService } from "./tokenService";
 import { RefreshTokenService } from "./refreshTokenService";
 import { appRelativeUrl, basePath } from '../../utilities/return-url';
+import { DraftStore } from "../../drafts/draft-store";
 
 type TabSessionMessage = {
   kind: 'hello' | 'present';
@@ -78,7 +79,8 @@ export class AccessTokenService extends TokenService {
     sessionStorage.removeItem('diaries.sessionId');
   }
 
-  constructor(private refreshTokenService: RefreshTokenService) {
+  // 0070: optional so directly constructed test fixtures need not supply it.
+  constructor(private refreshTokenService: RefreshTokenService, private drafts?: DraftStore) {
     super("accessToken");
 
     // Restore identity from sessionStorage (if available)
@@ -142,6 +144,8 @@ export class AccessTokenService extends TokenService {
     } else if (message.kind === 'present' && message.targetId === this.instanceId) {
       this.duplicateSessionDetected = true;
       console.warn('Editor tab inherited another active editor session; separate sign-in required');
+      // 0070: "Duplicate tab" copies sessionStorage, drafts included; the copy must not keep them.
+      this.drafts?.clear();
       this.clearSession();
       // A new sign-in creates a new session id inside the signed JWT. Changing
       // only the local session id would NOT be sufficient for responder locks.
@@ -217,6 +221,8 @@ export class AccessTokenService extends TokenService {
     this.knownAsSubject.next(knownAs);
     this.sessionIdSubject.next(sessionId);
     this.roleSubject.next(role ?? null);
+    // 0070: drafts belong to one user; another user's drafts are never shown in this tab.
+    this.drafts?.retainOnly(userId);
 
     sessionStorage.setItem(this.userIdKey, String(userId));
     sessionStorage.setItem(this.usernameKey, username ?? "");

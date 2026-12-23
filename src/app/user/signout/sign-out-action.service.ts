@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@angular/core';
+import { Inject, Injectable, Optional } from '@angular/core';
 import { DOCUMENT, Location } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -8,6 +8,7 @@ import { TokenRequestor } from '../tokenRequestor';
 import { EditorSignOutService } from './editor-sign-out.service';
 import { SignOutConfirmationComponent } from './sign-out-confirmation.component';
 import { SignOutChoice } from './sign-out-coordinator';
+import { DraftStore } from '../../drafts/draft-store';
 
 @Injectable({ providedIn: 'root' })
 export class SignOutActionService {
@@ -19,7 +20,8 @@ export class SignOutActionService {
     private readonly router: Router,
     private readonly alerts: AlertService,
     private readonly location: Location,
-    @Inject(DOCUMENT) private readonly document: Document) {}
+    @Inject(DOCUMENT) private readonly document: Document,
+    @Optional() private readonly drafts?: DraftStore) {}
 
   async requestSignOut(): Promise<boolean> {
     if (this.running || this.coordinator.inProgress) return false;
@@ -40,6 +42,8 @@ export class SignOutActionService {
         () => { this.tokens.endSession(); ended = true; }
       );
       if (result !== 'signed-out') return false;
+      // 0070: a voluntary sign-out (Save or Discard) leaves no draft behind in this tab.
+      this.drafts?.clear();
       // The input barrier and navigation guard have now been released.
       try {
         if (await this.router.navigateByUrl('/signin', { replaceUrl: true })) return true;

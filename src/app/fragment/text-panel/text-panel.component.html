@@ -59,14 +59,19 @@
   </header>
 
   <!-- 0069: second row: status and information, shown only when there is something to say. -->
-  @if (isLockedByOther || lockExpired || retainedEditConflict || saveError || saveInFlight) {
+  @if (isLockedByOther || lockExpired || retainedEditConflict || saveError || saveInFlight || (draftRestored && hasEdits)) {
     <div class="status-row">
       @if (isLockedByOther) {
         <p class="panel-status status-info lock-notice" role="status">
           Read only — locked by {{ lockOwnerDisplay }}.
         </p>
       }
-      @if (lockExpired) {
+      @if (draftRestored && hasEdits && !retainedEditConflict) {
+        <p class="panel-status status-info draft-notice" role="status">
+          Your unsaved changes from earlier in this tab were restored. Save them, or Refresh to discard them.
+        </p>
+      }
+      @if (lockExpired && !draftRestored) {
         <p class="panel-status status-info lock-notice" role="status">
           Your lock on this fragment expired while you were away. Your text is kept; continue typing or press Save.
         </p>

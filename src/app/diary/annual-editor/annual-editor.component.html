@@ -35,7 +35,7 @@
           </p>
           @if (editingId === fragment.id) {
             <label for="annual-edit-text">Editorial text</label>
-            <quill-editor id="annual-edit-text" [(ngModel)]="editText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onEditQuillCreated($event)" aria-label="Edit annual editorial text"></quill-editor>
+            <quill-editor id="annual-edit-text" [(ngModel)]="editText" (ngModelChange)="scheduleDraftSave()" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onEditQuillCreated($event)" aria-label="Edit annual editorial text"></quill-editor>
             <p class="html-count" [class.over-limit]="(editText || '').length > maxHtmlLength">
               HTML: {{ (editText || '').length }} / {{ maxHtmlLength }} characters
             </p>
@@ -51,7 +51,7 @@
               </div>
               @if (editImageId !== null) {
                 <label class="new-image-link" for="annual-edit-image-link">Link
-                  <input id="annual-edit-image-link" type="url" [(ngModel)]="editImageLinkUrl"
+                  <input id="annual-edit-image-link" type="url" [(ngModel)]="editImageLinkUrl" (ngModelChange)="scheduleDraftSave()"
                     [disabled]="signOutSuspended || busy" aria-label="Edit annual Image link" />
                 </label>
               }
@@ -64,7 +64,13 @@
             <div class="annual-editor-preview" [annualQuillPreview]="fragment.text"></div>
             @if (fragment.imageId) { <span>Image caption and alternative text are managed in the Image Catalogue.</span> }
             @if (fragment.imageLinkUrl) { <span> Link: {{ fragment.imageLinkUrl }}</span> }
-            <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="beginEdit(fragment)">Edit</button>
+            @if (storedEditIds.has(fragment.id)) {
+              <p class="draft-notice" role="status">You have an unsaved edit of this fragment from earlier in this tab.</p>
+              <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="resumeStoredEdit(fragment)">Resume unsaved edit</button>
+              <button type="button" [disabled]="signOutSuspended || busy" (click)="discardStoredEdit(fragment)">Discard unsaved edit</button>
+            } @else {
+              <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="beginEdit(fragment)">Edit</button>
+            }
             <button type="button" [disabled]="signOutSuspended || busy || editingId !== null" (click)="delete(fragment)">Delete</button>
           }
         </article>
@@ -77,8 +83,11 @@
   </ol>
   <fieldset [disabled]="signOutSuspended || busy || editingId !== null">
     <legend>Add annual Fragment</legend>
+    @if (newDraftRestored && hasNewDraft()) {
+      <p class="draft-notice" role="status">Your unsaved new fragment from earlier in this tab was restored. Add it, or discard it.</p>
+    }
     <label for="annual-new-text">Editorial text</label>
-    <quill-editor id="annual-new-text" [(ngModel)]="newText" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onQuillCreated($event)" aria-label="New annual editorial text"></quill-editor>
+    <quill-editor id="annual-new-text" [(ngModel)]="newText" (ngModelChange)="scheduleDraftSave()" format="html" [modules]="editorModules" [readOnly]="signOutSuspended || busy" (onEditorCreated)="onQuillCreated($event)" aria-label="New annual editorial text"></quill-editor>
     <p class="html-count" [class.over-limit]="(newText || '').length > maxHtmlLength">
       HTML: {{ (newText || '').length }} / {{ maxHtmlLength }} characters
     </p>
@@ -94,7 +103,7 @@
       </div>
       @if (newImageId !== null) {
         <!-- 0093-CHG: the link is the Image's click-through, so it is offered only with an Image. -->
-        <label class="new-image-link">Link <input type="url" [(ngModel)]="newImageLinkUrl" /></label>
+        <label class="new-image-link">Link <input type="url" [(ngModel)]="newImageLinkUrl" (ngModelChange)="scheduleDraftSave()" /></label>
       }
     </div>
     <div class="new-actions">

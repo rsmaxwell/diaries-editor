@@ -24,6 +24,17 @@ export class SignOutCoordinator {
 
   get inProgress(): boolean { return this.running; }
 
+  /** 0070: true when any mounted editor holds unsaved edits (a failing check counts as unsaved). */
+  hasUnsavedEdits(): boolean {
+    return [...this.participants].some(p => {
+      try {
+        return p.hasUnsavedEdits();
+      } catch {
+        return true;
+      }
+    });
+  }
+
   register(participant: SignOutParticipant): () => void {
     if (this.participants.has(participant)) throw new Error('Editor already registered');
     this.participants.add(participant);

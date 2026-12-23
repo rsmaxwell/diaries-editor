@@ -5,6 +5,17 @@ import { RpcError } from '../../mqtt/rpc.service';
 import { AnnualEditorComponent } from './annual-editor.component';
 import { TEXT_EDITOR_MODULES } from '../../fragment/quill-text-toolbar';
 import { FragmentReorderService } from '../../fragment/fragment-reorder.service';
+import { DraftStore } from '../../drafts/draft-store';
+
+class MemoryStorage implements Storage {
+  private data = new Map<string, string>();
+  get length(): number { return this.data.size; }
+  clear(): void { this.data.clear(); }
+  getItem(key: string): string | null { return this.data.get(key) ?? null; }
+  key(index: number): string | null { return [...this.data.keys()][index] ?? null; }
+  removeItem(key: string): void { this.data.delete(key); }
+  setItem(key: string, value: string): void { this.data.set(key, value); }
+}
 
 describe('AnnualEditorComponent (0054)', () => {
   it('uses the shared DATED toolbar without inline images', () => {
@@ -17,9 +28,9 @@ describe('AnnualEditorComponent (0054)', () => {
     ...overrides
   } as Fragment);
 
-  function fixture(signOut?: EditorSignOutService) {
+  function fixture(signOut?: EditorSignOutService, drafts?: DraftStore, group: Fragment[] = []) {
     const mqtt = { getConnection: jasmine.createSpy('getConnection').and.resolveTo({}) };
-    const lists = { subscribeToTopicTree$: jasmine.createSpy('subscribeToTopicTree$').and.returnValue(of([])) };
+    const lists = { subscribeToTopicTree$: jasmine.createSpy('subscribeToTopicTree$').and.returnValue(of(group)) };
     const rpc = {
       updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(of(fragment())),
       updateImageLink$: jasmine.createSpy('updateImageLink$').and.returnValue(of(fragment())),
@@ -34,7 +45,8 @@ describe('AnnualEditorComponent (0054)', () => {
     };
     const alerts = { error: jasmine.createSpy('error') };
     const reorder = new FragmentReorderService(rpc as any, locks as any);
-    const component = new AnnualEditorComponent(mqtt as any, lists as any, rpc as any, locks as any, alerts as any, reorder, signOut);
+    const component = new AnnualEditorComponent(mqtt as any, lists as any, rpc as any, locks as any, alerts as any, reorder, signOut,
+      undefined, drafts, { userId: 7 } as any);
     component.diaryId = 1;
     component.year = 1830;
     return { component, mqtt, lists, rpc, locks, alerts };
@@ -496,6 +508,103 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
     expect(component.editingId).toBe(item.id);
     expect(component.editText).toBe('<p>Edited</p>');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 0070-FEAT: annual drafts kept in this tab
+  // ---------------------------------------------------------------------------
+
+  async function loadGroup(component: AnnualEditorComponent): Promise<void> {
+    (component as any).subscribeToGroup();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  }
+
+  it('restores a new annual draft left in this tab for the same year and section (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    const first = fixture(undefined, drafts).component;
+    first.newText = '<p>Not yet added</p>';
+    first.newImageId = 90;
+    first.newImageLabel = 'images/x.jpg';
+    first.newImageLinkUrl = 'https://example.test';
+    first.ngOnDestroy();
+
+    const other = fixture(undefined, drafts).component;
+    other.placement = 'EPILOGUE';
+    await loadGroup(other);
+    expect(other.hasNewDraft()).toBeFalse();
+
+    const { component, rpc } = fixture(undefined, drafts);
+    await loadGroup(component);
+    expect(component.newText).toBe('<p>Not yet added</p>');
+    expect(component.newImageId).toBe(90);
+    expect(component.newImageLinkUrl).toBe('https://example.test');
+    expect(component.newDraftRestored).toBeTrue();
+
+    expect(await component.add()).toBeTrue();
+    expect(rpc.addAnnualFragment$).toHaveBeenCalled();
+    expect(drafts.get(7, 'annual', '1/1830/PREAMBLE/new')).toBeNull();
+    expect(component.newDraftRestored).toBeFalse();
+  });
+
+  it('forgets a discarded new annual draft (0070)', () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    const { component } = fixture(undefined, drafts);
+    component.newText = '<p>Draft</p>';
+    component.persistDrafts();
+    expect(drafts.get(7, 'annual', '1/1830/PREAMBLE/new')).not.toBeNull();
+    component.discardNewDraft();
+    expect(drafts.get(7, 'annual', '1/1830/PREAMBLE/new')).toBeNull();
+  });
+
+  async function editLeftInTab(drafts: DraftStore): Promise<void> {
+    const { component } = fixture(undefined, drafts);
+    await component.beginEdit(fragment());
+    component.editText = '<p>Unsaved edit</p>';
+    component.ngOnDestroy(); // stores the edit and releases the lock
+  }
+
+  it('offers an unsaved annual edit again and saves it after re-taking the lock (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await editLeftInTab(drafts);
+    const { component, rpc, locks } = fixture(undefined, drafts, [fragment()]);
+    await loadGroup(component);
+    expect(component.storedEditIds.has(54)).toBeTrue();
+    expect(locks.lockFragmentForEdit).not.toHaveBeenCalled(); // nothing locked just by loading
+
+    await component.resumeStoredEdit(component.fragments[0]);
+    expect(component.editingId).toBe(54);
+    expect(component.editText).toBe('<p>Unsaved edit</p>');
+    expect(component.contextConflict).toBeFalse();
+
+    expect(await component.save(component.fragments[0])).toBeTrue();
+    expect(rpc.updateFragment$.calls.mostRecent().args[0].text).toBe('<p>Unsaved edit</p>');
+    expect(drafts.get(7, 'annual', 'edit/54')).toBeNull();
+    expect(component.storedEditIds.has(54)).toBeFalse();
+  });
+
+  it('shows an annual edit from an older version as a conflict and never saves it (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await editLeftInTab(drafts);
+    const { component, rpc } = fixture(undefined, drafts, [fragment({ version: 3, text: '<p>Newer</p>' })]);
+    await loadGroup(component);
+    await component.resumeStoredEdit(component.fragments[0]);
+    expect(component.editText).toBe('<p>Unsaved edit</p>');
+    expect(component.contextConflict).toBeTrue();
+    expect(await component.save(component.fragments[0])).toBeFalse();
+    expect(rpc.updateFragment$).not.toHaveBeenCalled();
+
+    await component.cancel(); // Cancel discards the edit
+    expect(drafts.get(7, 'annual', 'edit/54')).toBeNull();
+  });
+
+  it('discards an unsaved annual edit on request (0070)', async () => {
+    const drafts = new DraftStore(new MemoryStorage());
+    await editLeftInTab(drafts);
+    const { component } = fixture(undefined, drafts, [fragment()]);
+    await loadGroup(component);
+    component.discardStoredEdit(component.fragments[0]);
+    expect(component.storedEditIds.has(54)).toBeFalse();
+    expect(drafts.get(7, 'annual', 'edit/54')).toBeNull();
   });
 
 });
