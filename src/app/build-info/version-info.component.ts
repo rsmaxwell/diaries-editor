@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { catchError, combineLatest, map, of, startWith } from 'rxjs';
 
 import { RpcService } from '../mqtt/rpc.service';
@@ -15,6 +15,7 @@ interface DisplayVersions {
   standalone: true,
   imports: [AsyncPipe],
   templateUrl: './version-info.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './version-info.component.scss'
 })
 export class VersionInfoComponent {

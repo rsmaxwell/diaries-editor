@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { QuillModule } from 'ngx-quill';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
@@ -37,6 +37,7 @@ export interface AnnualDraft {
   standalone: true,
   imports: [FormsModule, QuillModule, DragDropModule, AnnualQuillPreviewDirective],
   templateUrl: './annual-editor.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./annual-editor.component.scss']
 })
 export class AnnualEditorComponent implements OnChanges, OnDestroy {

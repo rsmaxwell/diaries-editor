@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
 import { VersionInfoComponent } from '../../build-info/version-info.component';
@@ -31,6 +31,7 @@ export interface AboutDialogData {
       border-radius: 20px; background: var(--diaries-accent, #765326); color: #fffdf8; cursor: pointer; }
     button:hover { background: var(--diaries-accent-dark, #4d3417); }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <h2>Diaries Editor</h2>
     <dl>

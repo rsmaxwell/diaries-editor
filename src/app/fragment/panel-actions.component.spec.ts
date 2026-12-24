@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 
@@ -37,7 +37,7 @@ describe('Panel actions (0085 E5)', () => {
     await TestBed.configureTestingModule({
       imports: [SourceActionsComponent, FragmentActionsComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ModelContext, useValue: modelContext },
         FragmentActionsService

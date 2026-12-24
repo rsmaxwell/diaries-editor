@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Injector, Input, Output, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Injector, Input, Output, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { Router } from '@angular/router';
 import { MatDividerModule } from '@angular/material/divider';
@@ -31,6 +31,7 @@ export interface MenuDiscItem {
   standalone: true,
   imports: [MatMenuModule, MatIconModule, MatDividerModule],
   templateUrl: './menu-disc.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './menu-disc.component.scss'
 })
 export class MenuDiscComponent {

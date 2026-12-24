@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AlertsComponent } from '../../alerts/alerts.component';
@@ -14,6 +14,7 @@ import { AlertService } from '../../alerts/alert.service';
   standalone: true,
   imports: [AlertsComponent],
   templateUrl: './pagefooter.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pagefooter.component.scss'
 })
 export class PagefooterComponent {

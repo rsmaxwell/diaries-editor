@@ -4,7 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SignOutActionService } from '../../user/signout/sign-out-action.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
@@ -50,7 +50,7 @@ describe('PageheaderComponent', () => {
       providers: [
         provideNoopAnimations(),
         { provide: SignOutActionService, useValue: { requestSignOut: jasmine.createSpy('requestSignOut').and.resolveTo(false) } },
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ModelContext, useValue: modelContext },
         { provide: RpcService, useValue: { uploadFile$: () => of(null), listFiles$: () => of({}) } },

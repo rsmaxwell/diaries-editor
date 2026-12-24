@@ -1,5 +1,6 @@
 import {
-  ChangeDetectorRef, Component, ElementRef, HostBinding, Input, OnDestroy, OnInit, inject
+  ChangeDetectorRef, Component, ElementRef, HostBinding, Input, OnDestroy, OnInit, inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { MatToolbarModule } from '@angular/material/toolbar';
 
@@ -19,6 +20,7 @@ import { AboutDialogData } from '../pageheader/about-dialog.component';
   standalone: true,
   imports: [MatToolbarModule, MenuDiscComponent, NavPillComponent],
   templateUrl: './topbar.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './topbar.component.scss'
 })
 export class TopbarComponent implements OnInit, OnDestroy {

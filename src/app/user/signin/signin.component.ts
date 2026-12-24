@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy } from '@angular/core';
+import { Component, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormControl, FormGroup, FormsModule, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -38,6 +38,7 @@ import { navigateAfterSignin } from '../../utilities/return-url';
     TopbarComponent
 ],
   templateUrl: './signin.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './signin.component.scss'
 })
 export class SigninComponent implements OnDestroy {

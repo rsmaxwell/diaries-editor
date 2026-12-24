@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 
@@ -6,6 +6,7 @@ import { MatDialogModule } from '@angular/material/dialog';
   selector: 'app-sign-out-confirmation',
   standalone: true,
   imports: [MatButtonModule, MatDialogModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <h2 mat-dialog-title>Unsaved changes</h2>
     <mat-dialog-content>

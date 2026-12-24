@@ -1,5 +1,5 @@
 
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, Injector, ViewChild, ElementRef, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, Injector, ViewChild, ElementRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ModelContext } from '../../model/model-context';
@@ -23,6 +23,7 @@ import { TopbarComponent } from '../topbar/topbar.component';
   standalone: true,
   imports: [TopbarComponent],
   templateUrl: './pageheader.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pageheader.component.scss'
 })
 export class PageheaderComponent implements OnInit, OnDestroy, OnChanges {

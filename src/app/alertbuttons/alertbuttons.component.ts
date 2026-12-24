@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { AlertService } from '../alerts/alert.service';
 import { FormsModule } from '@angular/forms';
 import { AlertType } from '../alerts/alert.model';
@@ -9,6 +9,7 @@ import { AlertBuilder } from '../alerts/alert.builder';
   standalone: true,
   imports: [FormsModule],
   templateUrl: './alertbuttons.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alertbuttons.component.scss'
 })
 export class AlertbuttonsComponent {

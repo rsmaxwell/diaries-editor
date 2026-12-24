@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -10,6 +10,7 @@ import { VersionInfoComponent } from "../../build-info/version-info.component";
   standalone: true,
   imports: [MatToolbarModule, MatButtonModule, MatIconModule, AlertsComponent, VersionInfoComponent],
   templateUrl: './plainfooter.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './plainfooter.component.scss'
 })
 export class PlainfooterComponent {

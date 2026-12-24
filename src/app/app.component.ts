@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { InstallHintComponent } from './install-hint/install-hint.component';
 import { AccessTokenService } from './user/token/accessTokenService';
@@ -14,6 +14,7 @@ import { take } from 'rxjs';
     InstallHintComponent
 ],
   templateUrl: './app.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.component.scss'
 })
 export class AppComponent implements OnInit {

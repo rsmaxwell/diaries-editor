@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 export type InstallPlatform = 'ios' | 'android';
 
@@ -32,6 +32,7 @@ export interface InstallEnvironment {
   selector: 'app-install-hint',
   standalone: true,
   templateUrl: './install-hint.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './install-hint.component.scss'
 })
 export class InstallHintComponent implements OnInit, OnDestroy {

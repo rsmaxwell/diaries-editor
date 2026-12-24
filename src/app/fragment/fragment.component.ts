@@ -1,5 +1,5 @@
 // fragment.component.ts
-import { Component, OnInit, ViewChild, OnDestroy, ElementRef, AfterViewInit, ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, EventEmitter, Injector, Optional } from '@angular/core';
+import { Component, OnInit, ViewChild, OnDestroy, ElementRef, AfterViewInit, ApplicationRef, EnvironmentInjector, createComponent, ComponentRef, EventEmitter, Injector, Optional, ChangeDetectionStrategy } from '@angular/core';
 import { PageheaderComponent } from '../headers/pageheader/pageheader.component';
 import { PagefooterComponent } from '../headers/pagefooter/pagefooter.component';
 import { GoldenLayout, RowOrColumnItemConfig, Side, LayoutConfig, StackItemConfig } from 'golden-layout';
@@ -42,6 +42,7 @@ import { alertText } from '../utilities/rpc-reason';
 ],
   templateUrl: './fragment.component.html',
   styleUrls: ['./fragment.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [ImageFragmentActionStateService, FragmentActionsService]
 })
 export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {

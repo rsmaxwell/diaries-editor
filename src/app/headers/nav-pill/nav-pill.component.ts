@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 export type NavPillIcon = 'double-left' | 'left' | 'up' | 'right' | 'double-right' | 'home';
 
@@ -17,6 +17,7 @@ export interface NavPillButton {
   selector: 'app-nav-pill',
   standalone: true,
   templateUrl: './nav-pill.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './nav-pill.component.scss'
 })
 export class NavPillComponent {

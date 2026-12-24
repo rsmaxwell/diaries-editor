@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { Diary } from '../model/diary';
 import { Router } from '@angular/router';
@@ -21,6 +21,7 @@ import { alertText } from '../utilities/rpc-reason';
     DragDropModule
   ],
   templateUrl: './diaries.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './diaries.component.scss'
 })
 export class DiariesComponent implements OnInit, OnDestroy {

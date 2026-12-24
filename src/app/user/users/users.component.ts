@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
@@ -24,6 +24,7 @@ export type AssignableRole = 'READER' | 'EDITOR';
   standalone: true,
   imports: [FormsModule, MatButtonModule, MatSelectModule, MatFormFieldModule, TopbarComponent, FullfooterComponent],
   templateUrl: './users.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './users.component.scss'
 })
 export class UsersComponent implements OnInit, OnDestroy {

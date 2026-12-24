@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -11,6 +11,7 @@ import { AlertService } from './alert.service';
   standalone: true,
   imports: [],
   templateUrl: './alerts.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alerts.component.scss'
 })
 export class AlertsComponent implements OnInit, OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
 export interface ClearImageConfirmationData {
@@ -24,6 +24,7 @@ export interface ClearImageConfirmationData {
       <button type="button" (click)="ref.close(true)">Clear Image</button>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; padding: 24px; background: var(--diaries-surface); color: var(--diaries-ink); border-radius: 6px; }
     h2 { margin-top: 0; }

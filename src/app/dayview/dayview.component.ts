@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, QueryList, ViewChildren } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, QueryList, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { catchError, combineLatest, from, map, Observable, of, shareReplay, startWith, Subject, take, takeUntil } from 'rxjs';
 import { ModelContext } from '../model/model-context';
 import { Fragment, hasAuthoritativePage, safeImageLinkUrl } from '../model/fragment';
@@ -33,6 +33,7 @@ interface ReaderImagePreview {
     LegacyFragmentHtmlPipe
   ],
   templateUrl: './dayview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './dayview.component.scss'
 })
 export class DayviewComponent implements OnInit, OnDestroy {

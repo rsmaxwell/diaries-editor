@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
 @Component({
@@ -11,6 +11,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
       <button type="button" (click)="ref.close(true)">Delete image</button>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; padding: 24px; background: var(--diaries-surface); color: var(--diaries-ink); border-radius: 6px; }
     h2 { margin-top: 0; } p { overflow-wrap: anywhere; }

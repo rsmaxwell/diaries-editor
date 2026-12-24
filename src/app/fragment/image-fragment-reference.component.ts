@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, combineLatest, distinctUntilChanged, from, map, Observable, of, shareReplay, startWith } from 'rxjs';
 
@@ -31,6 +31,7 @@ export interface ImageFragmentReferenceViewModel {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './image-fragment-reference.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./image-fragment-reference.component.scss']
 })
 export class ImageFragmentReferenceComponent {

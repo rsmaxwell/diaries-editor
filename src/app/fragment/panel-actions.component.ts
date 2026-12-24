@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, Optional } from '@angular/core';
+import { Component, Optional, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -59,6 +59,7 @@ const PANEL_ACTION_STYLES = `
   standalone: true,
   imports: [AsyncPipe, MatButtonModule, MatIconModule],
   styles: [`/* app-source-actions */${PANEL_ACTION_STYLES}`],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <span class="panel-actions" role="group" aria-label="Source page actions">
       <button mat-icon-button type="button"
@@ -140,6 +141,7 @@ export class SourceActionsComponent {
   standalone: true,
   imports: [AsyncPipe, MatButtonModule, MatIconModule],
   styles: [`/* app-fragment-actions */${PANEL_ACTION_STYLES}`],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <span class="panel-actions" role="group" aria-label="Fragment actions">
       <button mat-icon-button type="button"
@@ -187,6 +189,7 @@ export class FragmentActionsComponent {
   selector: 'app-fragment-image-reference',
   standalone: true,
   imports: [ImageFragmentReferenceComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-image-fragment-reference
       (selectImage)="run({ kind: 'selectImage' })"

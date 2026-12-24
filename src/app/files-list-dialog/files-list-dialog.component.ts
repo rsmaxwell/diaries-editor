@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, Inject, OnInit, Output, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Inject, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DeleteImageConfirmationComponent } from './delete-image-confirmation.component';
 import { CdkMenuModule } from '@angular/cdk/menu';
@@ -59,6 +59,7 @@ export interface ImageDeletionRequest {
     MatFormFieldModule
   ],
   templateUrl: './files-list-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./files-list-dialog.component.scss'],
 })
 export class FilesListDialogComponent implements OnInit {

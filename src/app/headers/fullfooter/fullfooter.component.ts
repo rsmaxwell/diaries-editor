@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { PagefooterComponent } from '../pagefooter/pagefooter.component';
 
 /**
@@ -10,6 +10,7 @@ import { PagefooterComponent } from '../pagefooter/pagefooter.component';
   standalone: true,
   imports: [PagefooterComponent],
   templateUrl: './fullfooter.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './fullfooter.component.scss'
 })
 export class FullfooterComponent {}

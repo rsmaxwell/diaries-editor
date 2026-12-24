@@ -1,4 +1,4 @@
-import { Component, Input, afterNextRender, inject, Injector, ViewChild } from '@angular/core';
+import { Component, Input, afterNextRender, inject, Injector, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { TopbarComponent } from '../headers/topbar/topbar.component';
@@ -35,6 +35,7 @@ import { AlertBuilder } from '../alerts/alert.builder';
     TextFieldModule
 ],
   templateUrl: './alert.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alert.component.scss'
 })
 export class AlertComponent {

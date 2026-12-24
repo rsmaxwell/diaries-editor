@@ -1,5 +1,5 @@
 import { EditorSignOutService } from '../../user/signout/editor-sign-out.service';
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ModelContext } from '../../model/model-context';
 import { EditLockInfo, Fragment } from '../../model/fragment';
 import { auditTime, combineLatest, distinctUntilChanged, firstValueFrom, from, Subject, take, takeUntil, throwIfEmpty } from 'rxjs';
@@ -49,6 +49,7 @@ export interface FragmentDraft {
     FragmentImageReferenceComponent
 ],
   templateUrl: './text-panel.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./text-panel.component.scss']
 })
 export class TextPanelComponent implements OnInit, OnDestroy {

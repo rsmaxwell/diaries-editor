@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -6,7 +6,8 @@ import { routes } from '../../app.routes';
 import { AccessTokenService } from '../token/accessTokenService';
 import { EditorSignOutService } from './editor-sign-out.service';
 
-@Component({ standalone: true, template: 'Route fixture' })
+@Component({ standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: 'Route fixture' })
 class RouteFixture {}
 
 describe('0060 protected routes after sign-out', () => {

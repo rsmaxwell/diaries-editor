@@ -8,7 +8,8 @@ import {
   OnDestroy,
   AfterViewInit,
   HostBinding,
-  Optional
+  Optional,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Marquee } from '../../model/marquee';
@@ -80,6 +81,7 @@ interface PinchInteraction {
   standalone: true,
   imports: [CommonModule, SourceActionsComponent],
   templateUrl: './image-viewer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./image-viewer.component.scss']
 })
 export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {

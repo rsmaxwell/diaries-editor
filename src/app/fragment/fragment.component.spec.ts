@@ -1,5 +1,5 @@
 import { Subject, BehaviorSubject, of, throwError } from 'rxjs';
-import { ApplicationRef, Component, ElementRef, EnvironmentInjector, OnDestroy } from '@angular/core';
+import { ApplicationRef, Component, ElementRef, EnvironmentInjector, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ImageViewerComponent } from './image-viewer/image-viewer.component';
 import { TextPanelComponent } from './text-panel/text-panel.component';
@@ -54,7 +54,8 @@ describe('FragmentComponent responsive layout', () => {
  * TextPanel's ngOnDestroy ran (stops the lock refresh, releases the lock) and its draft was
  * lost. Step 3: the same instances are re-hosted, and destroyed only with the page.
  */
-@Component({ selector: 'app-panel-stub', standalone: true, template: '<p>stub</p>' })
+@Component({ selector: 'app-panel-stub', standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<p>stub</p>' })
 class PanelStubComponent implements OnDestroy {
   static created: PanelStubComponent[] = [];
   kind = '';

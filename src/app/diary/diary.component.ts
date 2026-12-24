@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Diary } from '../model/diary';
 import { AnnualEditorComponent } from './annual-editor/annual-editor.component';
 
@@ -27,6 +27,7 @@ import { NavPillButton } from '../headers/nav-pill/nav-pill.component';
     AnnualEditorComponent
   ],
   templateUrl: './diary.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './diary.component.scss'
 })
 export class DiaryComponent implements OnInit, OnDestroy {
