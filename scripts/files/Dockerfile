@@ -1,5 +1,5 @@
 # ---- build stage -------------------------------------------------
-FROM node:20-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 
 ARG VERSION
 ARG BUILD_ID=(none)
