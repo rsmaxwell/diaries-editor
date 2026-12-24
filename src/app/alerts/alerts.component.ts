@@ -1,5 +1,4 @@
 import { Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { Alert, AlertType, alertTypeLabel } from './alert.model';
@@ -23,7 +22,6 @@ export class AlertsComponent implements OnInit, OnDestroy {
   routeSubscription!: Subscription;
 
   constructor(
-    private router: Router, 
     private alertService: AlertService
 ) { }
 
@@ -75,10 +73,5 @@ export class AlertsComponent implements OnInit, OnDestroy {
 
   typeLabel(alert: Alert): string {
     return alertTypeLabel(alert.type);
-  }
-
-  getRecord(alert: Alert) {
-    console.log(`AlertComponent.getRecord: diary: ${alert.id}`)
-    this.router.navigate([`/alert/${alert.id}`]);
   }
 }

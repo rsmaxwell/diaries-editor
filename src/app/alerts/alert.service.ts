@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 import { Alert, AlertType } from './alert.model';
 import { AlertBuilder } from './alert.builder';
 
@@ -74,13 +74,6 @@ export class AlertService {
         if (alert.autoClose) {
             setTimeout(() => this.removeAlert(alert), 3000);
         }
-    }
-
-    getAlert(id: number): Observable<Alert> {
-        // console.log(`AlertService.getAlert: id=${id}`);
-        // console.log(`AlertService.getAlert: alerts: ${JSON.stringify(this.alerts)}`);
-        const alert = this.alerts.find(h => h.id === id)!;
-        return of(alert);
     }
 
     getAlerts(): Observable<Alert[]> {

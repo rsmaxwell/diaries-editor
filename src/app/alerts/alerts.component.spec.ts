@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 
 import { AlertsComponent } from './alerts.component';
 import { AlertType } from './alert.model';
@@ -12,10 +11,7 @@ describe('AlertsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AlertsComponent],
-      providers: [
-        provideRouter([])
-      ]
+      imports: [AlertsComponent]
     })
     .compileComponents();
 
@@ -28,13 +24,17 @@ describe('AlertsComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the latest alert as a named, keyboard-focusable control', () => {
+  // 0101-CHG: the alert is a status message; it no longer links to the removed alert details page.
+  it('renders the latest alert as a status message, not a control', () => {
     const alertService = TestBed.inject(AlertService);
     alertService.publish(new AlertBuilder().type(AlertType.Info).message('Ready').build());
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button.alert-message') as HTMLButtonElement;
-    expect(button.type).toBe('button');
-    expect(button.querySelector('.alert-kind')?.textContent?.trim()).toBe('Information');
+    const message = fixture.nativeElement.querySelector('.alert-message') as HTMLElement;
+    expect(message.tagName).toBe('DIV');
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(message.closest('[role="status"]')).not.toBeNull();
+    expect(message.querySelector('.alert-kind')?.textContent?.trim()).toBe('Information');
+    expect(message.querySelector('.alert-text')?.textContent).toBe('Ready');
   });
 });
