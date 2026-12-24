@@ -3,7 +3,7 @@
   <app-source-actions></app-source-actions>
   <div class="viewer-controls" role="group" aria-label="Source image view controls">
     <!-- 0085-FEAT: no zoom buttons — wheel/trackpad on a PC, pinch on a touch screen. -->
-    <button type="button" (click)="fitPage('button')" [disabled]="!imageURL">Fit page</button>
+    <button type="button" (click)="fitPage()" [disabled]="!imageURL">Fit page</button>
     <button type="button" (click)="fitSelection()" [disabled]="!imageURL || !displayedMarquee">Fit selection</button>
     <button
       type="button"

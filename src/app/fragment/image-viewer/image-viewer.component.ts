@@ -208,7 +208,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.imageURL = newImageURL;
 
         if (imageChanged) {
-          this.fitPage('source image changed');
+          this.fitPage();
         }
       });
 
@@ -1437,17 +1437,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.zoomAroundPageCentre(1 / ImageViewerComponent.BUTTON_ZOOM_FACTOR);
   }
 
-  fitPage(reason = 'user'): void {
-    console.log('ImageViewerComponent.fitPage', {
-      reason,
-      pageId: this.page?.id,
-      scaleBefore: this.scale,
-      offsetXBefore: this.offsetX,
-      offsetYBefore: this.offsetY
-    });
-
-    console.trace('fitPage stack');
-
+  fitPage(): void {
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
@@ -1481,7 +1471,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       window.sessionStorage.setItem(ImageViewerComponent.DISPLAY_MODE_KEY, String(this.marqueeDisplayMode === 'all'));
     } catch { /* Display remains usable without storage. */ }
-    if (this.marqueeDisplayMode === 'all') this.fitPage('show all marquees');
+    if (this.marqueeDisplayMode === 'all') this.fitPage();
   }
 
   private zoomAroundPageCentre(factor: number): void {

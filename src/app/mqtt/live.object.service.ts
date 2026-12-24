@@ -74,7 +74,8 @@ export class LiveObjectService {
   unsubscribeTopic(topic: string): void {
     const entry = this.subjects.get(topic);
     if (!entry) {
-      console.warn(`LiveObjectService.unsubscribeTopic: topic '${topic}' not found`);
+      // 0098-CHG: expected when the reference-counted teardown has already released this topic, so not a warning.
+      console.debug(`LiveObjectService.unsubscribeTopic: topic '${topic}' not found (already released)`);
       return;
     }
 

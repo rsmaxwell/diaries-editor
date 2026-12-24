@@ -56,7 +56,9 @@ export class LiveObjectListService {
     const entry = this.topicSubscriptionMap.get(mapKey);
 
     if (!entry) {
-      console.warn(`LiveObjectListService.unsubscribeTopicTree: topic tree '${mapKey}' not found`);
+      // 0098-CHG: expected when the reference-counted teardown has already released this tree (for example
+      // ModelContext.cleanupTopicTree() after a component's subscriptions end), so not a warning.
+      console.debug(`LiveObjectListService.unsubscribeTopicTree: topic tree '${mapKey}' not found (already released)`);
       return;
     }
 
