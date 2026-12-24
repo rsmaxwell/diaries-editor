@@ -1,0 +1,7 @@
+# 0095-CHG: keep local and CI build output out of the image build context.
+# The Dockerfile runs its own `npm ci` and `ng build`.
+node_modules
+.angular
+coverage
+dist
+test-results

@@ -126,7 +126,12 @@ Run the unit tests with:
 npm test
 ```
 
-This uses Angular/Karma test support.
+This uses Angular/Karma test support. Use `npm test -- --watch=false` for a single run.
+
+The Jenkins pipeline (`diaries-editor-pipeline`, stage `test`) runs the same suite before every image build with
+`scripts/test.sh`: it installs Chromium in the build container and runs
+`ng test --watch=false --karma-config=karma-ci.conf.js` (headless Chromium, JUnit report in `test-results/`).
+A failing test stops the pipeline before the image is pushed. `karma-ci.conf.js` is used only there.
 
 ## Configuration
 
