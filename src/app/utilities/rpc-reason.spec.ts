@@ -66,7 +66,7 @@ describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
   });
 
   it('shows ? for a missing insert, ignores extra inserts, and passes unknown keys through', () => {
-    spyOn(console, 'warn');
+    vi.spyOn(console, 'warn').mockReturnValue(undefined);
     expect(formatReason({ text: '{0} and {1}' }, ['a'], 'x')).toBe('a and ?');
     expect(console.warn).toHaveBeenCalled();
     expect(formatReason({ text: '{0}' }, ['a', 'b'])).toBe('a');
@@ -105,7 +105,7 @@ describe('RPC reasons (0088-FEAT, 0090-CHG)', () => {
   });
 
   it('words failures on this side without detail', () => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     expect(describeRpcError(new RpcError(undefined, 'Timeout'))).toBe(TIMEOUT_MESSAGE);
     expect(describeRpcError(new RpcError(undefined, 'Failed to parse status JSON'))).toBe(UNREADABLE_REPLY_MESSAGE);
     expect(describeRpcError(new TypeError('x is undefined at /secret/path'))).toBe(GENERIC_MESSAGE);

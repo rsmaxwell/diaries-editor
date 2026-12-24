@@ -61,7 +61,7 @@ describe('Panel actions (0085 E5)', () => {
   describe('Source page actions', () => {
     it('shows add fragment and, for a fragment with a marquee, move/resize and delete marquee only', async () => {
       const fixture = await render(SourceActionsComponent);
-      expect(button(fixture, 'Add fragment with default marquee')?.disabled).toBeFalse();
+      expect(button(fixture, 'Add fragment with default marquee')?.disabled).toBe(false);
       expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
       expect(button(fixture, 'Move or resize selected marquee')).not.toBeNull();
       expect(button(fixture, 'Delete marquee from selected fragment')).not.toBeNull();
@@ -97,7 +97,7 @@ describe('Panel actions (0085 E5)', () => {
       const fixture = await render(SourceActionsComponent);
       const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
       expect(buttons.length).toBe(3);
-      expect(buttons.every(b => !!b.getAttribute('aria-label') && !!b.getAttribute('title'))).toBeTrue();
+      expect(buttons.every(b => !!b.getAttribute('aria-label') && !!b.getAttribute('title'))).toBe(true);
     });
   });
 
@@ -105,12 +105,12 @@ describe('Panel actions (0085 E5)', () => {
     it('enables Add fragment only when diary/page/day context is authoritative', async () => {
       const fixture = await render(FragmentActionsComponent);
       const add = button(fixture, 'Add fragment')!;
-      expect(add.disabled).toBeFalse();
+      expect(add.disabled).toBe(false);
 
       selectedPage$.next({ id: 23, diaryId: 11 });
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(add.disabled).toBeTrue();
+      expect(add.disabled).toBe(true);
     });
 
     it('marks Add fragment busy and disables it while its workflow is active', async () => {
@@ -118,10 +118,10 @@ describe('Panel actions (0085 E5)', () => {
       const actionState = TestBed.inject(ImageFragmentActionStateService);
       const add = button(fixture, 'Add fragment')!;
 
-      expect(actionState.tryBeginAddImageFragment()).toBeTrue();
+      expect(actionState.tryBeginAddImageFragment()).toBe(true);
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(add.disabled).toBeTrue();
+      expect(add.disabled).toBe(true);
       expect(add.getAttribute('aria-busy')).toBe('true');
       expect(add.title).toContain('Adding fragment');
 

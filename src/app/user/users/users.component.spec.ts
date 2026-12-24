@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
@@ -14,8 +15,8 @@ import { UsersComponent } from './users.component';
 describe('UsersComponent', () => {
   let fixture: ComponentFixture<UsersComponent>;
   let component: UsersComponent;
-  let rpc: jasmine.SpyObj<RpcService>;
-  let alerts: jasmine.SpyObj<AlertService>;
+  let rpc: MockedObject<RpcService>;
+  let alerts: MockedObject<AlertService>;
 
   const user = (id: number, username: string, status: string, role: string | null, version = 1): UserSummary =>
     ({ id, version, username, firstName: 'F', lastName: 'L', knownas: username, email: `${username}@example.test`, status, role });
@@ -28,17 +29,23 @@ describe('UsersComponent', () => {
   ];
 
   beforeEach(async () => {
-    rpc = jasmine.createSpyObj<RpcService>('RpcService', ['listUsers$', 'updateUser$', 'getResponderVersion$']);
-    rpc.listUsers$.and.returnValue(of(USERS));
-    rpc.getResponderVersion$.and.returnValue(of({ name: 'r', version: 'v', buildID: 'b', builddate: '', gitCommit: '', gitBranch: '', gitURL: '' }));
-    alerts = jasmine.createSpyObj<AlertService>('AlertService', ['clear', 'info', 'error', 'getAlerts']);
-    alerts.getAlerts.and.returnValue(of([]));
+    rpc = {
+      listUsers$: vi.fn().mockName('RpcService.listUsers$'), updateUser$: vi.fn().mockName('RpcService.updateUser$'), getResponderVersion$: vi.fn().mockName('RpcService.getResponderVersion$')
+    } as unknown as MockedObject<RpcService>;
+    rpc.listUsers$.mockReturnValue(of(USERS));
+    rpc.getResponderVersion$.mockReturnValue(of({ name: 'r', version: 'v', buildID: 'b', builddate: '', gitCommit: '', gitBranch: '', gitURL: '' }));
+    alerts = {
+      clear: vi.fn().mockName('AlertService.clear'), info: vi.fn().mockName('AlertService.info'), error: vi.fn().mockName('AlertService.error'), getAlerts: vi.fn().mockName('AlertService.getAlerts')
+    } as unknown as MockedObject<AlertService>;
+    alerts.getAlerts.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
       providers: [
         provideNoopAnimations(),
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl']) },
+        { provide: Router, useValue: {
+            navigate: vi.fn().mockName('Router.navigate'), navigateByUrl: vi.fn() .mockName('Router.navigateByUrl')
+          } },
         { provide: RpcService, useValue: rpc },
         { provide: AlertService, useValue: alerts },
         { provide: AccessTokenService, useValue: { userId: 5, isAdmin: true, username: 'richard' } },
@@ -70,41 +77,43 @@ describe('UsersComponent', () => {
   });
 
   it('activates a pending user as READER by default, sending the version', () => {
-    rpc.updateUser$.and.returnValue(of(user(9, 'bob', 'ACTIVE', 'READER', 1)));
+    rpc.updateUser$.mockReturnValue(of(user(9, 'bob', 'ACTIVE', 'READER', 1)));
     (row(9).querySelector('button.activate') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(rpc.updateUser$).toHaveBeenCalledOnceWith({ id: 9, version: 0, status: 'ACTIVE', role: 'READER' });
+    expect(rpc.updateUser$).toHaveBeenCalledTimes(1);
+
+    expect(rpc.updateUser$).toHaveBeenCalledWith({ id: 9, version: 0, status: 'ACTIVE', role: 'READER' });
     expect(row(9).querySelector('.status')?.textContent).toContain('ACTIVE');
     expect(alerts.info).toHaveBeenCalled();
   });
 
   it('changes a role only when a different role is chosen', () => {
-    expect(component.canChangeRole(USERS[1])).toBeFalse();
+    expect(component.canChangeRole(USERS[1])).toBe(false);
     component.chosenRole[7] = 'READER';
-    expect(component.canChangeRole(USERS[1])).toBeTrue();
-    rpc.updateUser$.and.returnValue(of(user(7, 'alice', 'ACTIVE', 'READER', 4)));
+    expect(component.canChangeRole(USERS[1])).toBe(true);
+    rpc.updateUser$.mockReturnValue(of(user(7, 'alice', 'ACTIVE', 'READER', 4)));
     component.changeRole(USERS[1]);
-    expect(rpc.updateUser$).toHaveBeenCalledOnceWith({ id: 7, version: 3, role: 'READER' });
+    expect(rpc.updateUser$).toHaveBeenCalledExactlyOnceWith({ id: 7, version: 3, role: 'READER' });
   });
 
   it('deactivates without a role', () => {
-    rpc.updateUser$.and.returnValue(of(user(7, 'alice', 'DISABLED', 'EDITOR', 4)));
+    rpc.updateUser$.mockReturnValue(of(user(7, 'alice', 'DISABLED', 'EDITOR', 4)));
     component.deactivate(USERS[1]);
-    expect(rpc.updateUser$).toHaveBeenCalledOnceWith({ id: 7, version: 3, status: 'DISABLED' });
+    expect(rpc.updateUser$).toHaveBeenCalledExactlyOnceWith({ id: 7, version: 3, status: 'DISABLED' });
   });
 
   it('reloads the list after a stale-version refusal', () => {
-    rpc.updateUser$.and.returnValue(throwError(() => new RpcError(409, 'staleVersion', undefined, [3, 4])));
+    rpc.updateUser$.mockReturnValue(throwError(() => new RpcError(409, 'staleVersion', undefined, [3, 4])));
     component.deactivate(USERS[1]);
-    expect(alerts.error).toHaveBeenCalledWith(jasmine.stringMatching('changed by someone else'));
+    expect(alerts.error).toHaveBeenCalledWith(expect.stringMatching('changed by someone else'));
     expect(rpc.listUsers$).toHaveBeenCalledTimes(2);
   });
 
   it('shows the Responder reason for a refused change', () => {
-    rpc.updateUser$.and.returnValue(throwError(() => new RpcError(403, 'cannotChangeAdmin')));
+    rpc.updateUser$.mockReturnValue(throwError(() => new RpcError(403, 'cannotChangeAdmin')));
     component.activate(USERS[2]);
-    expect(alerts.error).toHaveBeenCalledWith(jasmine.stringMatching('Administrator accounts cannot be changed here.'));
+    expect(alerts.error).toHaveBeenCalledWith(expect.stringMatching('Administrator accounts cannot be changed here.'));
     expect(rpc.listUsers$).toHaveBeenCalledTimes(1);
   });
 });

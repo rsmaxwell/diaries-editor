@@ -20,15 +20,15 @@ describe('Fragment authoring helpers', () => {
   };
 
   it('accepts either Fragment type when diary/page/day context is authoritative', () => {
-    expect(canAddImageFragment(diary, page, selected)).toBeTrue();
-    expect(canAddImageFragment(diary, page, { ...selected, imageId: null, marqueeId: 44 })).toBeTrue();
+    expect(canAddImageFragment(diary, page, selected)).toBe(true);
+    expect(canAddImageFragment(diary, page, { ...selected, imageId: null, marqueeId: 44 })).toBe(true);
   });
 
   it('rejects missing or mismatched authoring context', () => {
-    expect(canAddImageFragment(diary, page, null)).toBeFalse();
-    expect(canAddImageFragment(diary, { ...page, id: 23 }, selected)).toBeFalse();
-    expect(canAddImageFragment({ ...diary, id: 12 }, page, selected)).toBeFalse();
-    expect(canAddImageFragment(diary, page, { ...selected, month: 0 })).toBeFalse();
+    expect(canAddImageFragment(diary, page, null)).toBe(false);
+    expect(canAddImageFragment(diary, { ...page, id: 23 }, selected)).toBe(false);
+    expect(canAddImageFragment({ ...diary, id: 12 }, page, selected)).toBe(false);
+    expect(canAddImageFragment(diary, page, { ...selected, month: 0 })).toBe(false);
   });
 
   it('inserts between the selected Fragment and its successor in the common chronology', () => {

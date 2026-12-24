@@ -54,9 +54,9 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
 
   it('gives both Image authoring actions accessible labels and explanatory titles', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button[aria-label]')) as HTMLButtonElement[];
-    expect(buttons).toHaveSize(2);
-    expect(buttons.every(button => Boolean(button.getAttribute('aria-label')))).toBeTrue();
-    expect(buttons.every(button => Boolean(button.getAttribute('title')))).toBeTrue();
+    expect(buttons).toHaveLength(2);
+    expect(buttons.every(button => Boolean(button.getAttribute('aria-label')))).toBe(true);
+    expect(buttons.every(button => Boolean(button.getAttribute('title')))).toBe(true);
     expect(fixture.nativeElement.querySelector('label[for="image-fragment-link-url"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[type="url"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Show on source page');
@@ -85,9 +85,9 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
     fixture.detectChanges();
 
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button[aria-label]')) as HTMLButtonElement[];
-    expect(buttons.every(button => button.disabled)).toBeTrue();
-    expect(buttons.every(button => button.getAttribute('aria-busy') === 'true')).toBeTrue();
-    expect((fixture.nativeElement.querySelector('input[type="url"]') as HTMLInputElement).disabled).toBeTrue();
+    expect(buttons.every(button => button.disabled)).toBe(true);
+    expect(buttons.every(button => button.getAttribute('aria-busy') === 'true')).toBe(true);
+    expect((fixture.nativeElement.querySelector('input[type="url"]') as HTMLInputElement).disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('Image reference edit in progress');
   });
 });

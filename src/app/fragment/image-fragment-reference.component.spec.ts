@@ -44,7 +44,7 @@ describe('ImageFragmentReferenceComponent', () => {
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, null);
     const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(v => v && resolve(v)));
-    expect(value.hasImageReference).toBeFalse();
+    expect(value.hasImageReference).toBe(false);
   });
 
   it('is absent when no fragment is selected', async () => {
@@ -59,9 +59,9 @@ describe('ImageFragmentReferenceComponent', () => {
       year: 1830, month: 1, day: 1, sequence: 1000, version: 0, text: ''
     }, null);
     const value = await new Promise<any>(resolve => h.component.viewModel$.subscribe(v => v && resolve(v)));
-    expect(value.hasImageReference).toBeFalse();
+    expect(value.hasImageReference).toBe(false);
     expect(value.imageUrl).toBeNull();
-    expect(value.unresolved).toBeFalse();
+    expect(value.unresolved).toBe(false);
   });
 
   it('derives a static Files URL only from retained catalogue metadata', async () => {
@@ -73,7 +73,7 @@ describe('ImageFragmentReferenceComponent', () => {
     expect(value.imageId).toBe(101);
     expect(value.image).toEqual(image);
     expect(value.imageUrl).toBe('http://localhost:8081/files/diary-1830/images/scan%201.jpg');
-    expect(value.unresolved).toBeFalse();
+    expect(value.unresolved).toBe(false);
   });
 
   it('shows an unresolved state after retained Image metadata tombstones', async () => {
@@ -90,8 +90,8 @@ describe('ImageFragmentReferenceComponent', () => {
     expect(latest.imageId).toBe(101);
     expect(latest.image).toBeNull();
     expect(latest.imageUrl).toBeNull();
-    expect(latest.unresolved).toBeTrue();
-    expect(latest.hasImageReference).toBeTrue();
+    expect(latest.unresolved).toBe(true);
+    expect(latest.hasImageReference).toBe(true);
     sub.unsubscribe();
   });
   it('projects deterministic action availability and busy state into the view model', async () => {
@@ -103,17 +103,17 @@ describe('ImageFragmentReferenceComponent', () => {
     const sub = h.component.viewModel$.subscribe(v => values.push(v));
     await Promise.resolve();
 
-    expect(values[values.length - 1].canSelectOrReplace).toBeTrue();
-    expect(values[values.length - 1].canClear).toBeTrue();
-    expect(values[values.length - 1].mutationInFlight).toBeFalse();
+    expect(values[values.length - 1].canSelectOrReplace).toBe(true);
+    expect(values[values.length - 1].canClear).toBe(true);
+    expect(values[values.length - 1].mutationInFlight).toBe(false);
 
     h.imageMutationInFlight$.next(true);
     h.canSelectOrReplaceImage$.next(false);
     h.canClearImage$.next(false);
     await Promise.resolve();
-    expect(values[values.length - 1].mutationInFlight).toBeTrue();
-    expect(values[values.length - 1].canSelectOrReplace).toBeFalse();
-    expect(values[values.length - 1].canClear).toBeFalse();
+    expect(values[values.length - 1].mutationInFlight).toBe(true);
+    expect(values[values.length - 1].canSelectOrReplace).toBe(false);
+    expect(values[values.length - 1].canClear).toBe(false);
     sub.unsubscribe();
   });
 
@@ -127,12 +127,12 @@ describe('ImageFragmentReferenceComponent', () => {
     const sub = h.component.viewModel$.subscribe(v => v && values.push(v));
     await Promise.resolve();
     expect(values[values.length - 1].safeLinkUrl).toBe('https://maps.example.test/zoom?x=1&y=2#source');
-    expect(values[values.length - 1].hasMarquee).toBeFalse();
+    expect(values[values.length - 1].hasMarquee).toBe(false);
     // Legacy marqueeId is null, but the current-page retained relationship is valid.
     h.selectedMarquee$.next({ id: 46, fragmentId: 84, pageId: 22 });
-    expect(values[values.length - 1].hasMarquee).toBeTrue();
+    expect(values[values.length - 1].hasMarquee).toBe(true);
     h.selectedMarquee$.next({ id: 46, fragmentId: 84, pageId: 999 });
-    expect(values[values.length - 1].hasMarquee).toBeFalse();
+    expect(values[values.length - 1].hasMarquee).toBe(false);
     h.selectedFragment$.next({ ...h.selectedFragment$.value!, imageLinkUrl: null });
     expect(values[values.length - 1].safeLinkUrl).toBeNull();
     sub.unsubscribe();

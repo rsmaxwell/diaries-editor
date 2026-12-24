@@ -48,20 +48,20 @@ describe('Step 12 Fragment focused regression', () => {
     const clearSub = state.canClearImage$.subscribe(value => canClear = value);
 
     // 0093-CHG: a fragment with a Marquee and no Image may select one.
-    expect(canSelect).toBeTrue();
-    expect(canClear).toBeFalse();
+    expect(canSelect).toBe(true);
+    expect(canClear).toBe(false);
 
     selectedFragment$.next(image);
-    expect(canSelect).toBeTrue();
-    expect(canClear).toBeTrue();
+    expect(canSelect).toBe(true);
+    expect(canClear).toBe(true);
 
     selectedFragment$.next({ ...image, imageId: null });
-    expect(canSelect).toBeTrue();
-    expect(canClear).toBeFalse();
+    expect(canSelect).toBe(true);
+    expect(canClear).toBe(false);
 
     selectedFragment$.next(null);
-    expect(canSelect).toBeFalse();
-    expect(canClear).toBeFalse();
+    expect(canSelect).toBe(false);
+    expect(canClear).toBe(false);
 
     selectSub.unsubscribe();
     clearSub.unsubscribe();
@@ -89,37 +89,37 @@ describe('Step 12 Fragment focused regression', () => {
       selectedPage$,
       selectedDiary$,
       fragments$: new BehaviorSubject<Fragment[]>([{ ...image }]),
-      getLiveFragment$: jasmine.createSpy('getLiveFragment$').and.returnValue(liveFragment$.asObservable()),
-      setPageId: jasmine.createSpy('setPageId'),
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      getLiveFragment$: vi.fn().mockName('getLiveFragment$').mockReturnValue(liveFragment$.asObservable()),
+      setPageId: vi.fn().mockName('setPageId'),
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
     const dialog = {
-      open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
+      open: vi.fn().mockName('open').mockReturnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(
+      updateImageReference$: vi.fn().mockName('updateImageReference$').mockReturnValue(
         throwError(() => new RpcError(409, 'Synthetic lock conflict'))
       )
     };
     const alertService = {
-      info: jasmine.createSpy('info'),
-      warning: jasmine.createSpy('warning'),
-      error: jasmine.createSpy('error')
+      info: vi.fn().mockName('info'),
+      warning: vi.fn().mockName('warning'),
+      error: vi.fn().mockName('error')
     };
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit').and.resolveTo(undefined),
-      unlockFragment: jasmine.createSpy('unlockFragment').and.resolveTo(undefined)
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit').mockResolvedValue(undefined),
+      unlockFragment: vi.fn().mockName('unlockFragment').mockResolvedValue(undefined)
     };
     const actionState = {
-      tryBeginImageMutation: jasmine.createSpy('tryBeginImageMutation').and.returnValue(true),
-      endImageMutation: jasmine.createSpy('endImageMutation')
+      tryBeginImageMutation: vi.fn().mockName('tryBeginImageMutation').mockReturnValue(true),
+      endImageMutation: vi.fn().mockName('endImageMutation')
     };
 
     const component = new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: jasmine.createSpy('navigate') } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
       {} as any,
       {} as any,
       modelContext as any,
@@ -131,7 +131,7 @@ describe('Step 12 Fragment focused regression', () => {
     );
 
     const operation = component.onClearImageForFragmentClick();
-    for (let i = 0; i < 4 && !dialog.open.calls.any(); i++) {
+    for (let i = 0; i < 4 && !(vi.mocked(dialog.open).mock.calls.length > 0); i++) {
       await Promise.resolve();
     }
     expect(dialog.open).toHaveBeenCalledTimes(1);
@@ -140,10 +140,12 @@ describe('Step 12 Fragment focused regression', () => {
     closed$.complete();
     await operation;
 
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(84);
     expect(rpcService.updateImageReference$).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageReference$.calls.mostRecent().args[1]).toBeNull();
-    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(84);
+    expect(vi.mocked(rpcService.updateImageReference$).mock.lastCall![1]).toBeNull();
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(84);
     expect(fragmentLockService.unlockFragment).not.toHaveBeenCalled();
     expect(selectedFragment$.value?.imageId).toBe(101);
     expect(alertService.error).toHaveBeenCalledWith(

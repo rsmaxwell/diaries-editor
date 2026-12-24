@@ -12,17 +12,17 @@ describe('ReauthDialogComponent (0070 E3)', () => {
   const data = { userId: 7, username: 'richard', knownAs: 'Richard' };
 
   function create(reply$: any) {
-    const ref = { close: jasmine.createSpy('close') };
-    const rpc = { signin$: jasmine.createSpy('signin$').and.returnValue(reply$) };
+    const ref = { close: vi.fn().mockName('close') };
+    const rpc = { signin$: vi.fn().mockName('signin$').mockReturnValue(reply$) };
     let generation = 0;
     const access = {
       beginAuthentication: () => ++generation,
       get authenticationGeneration() { return generation; },
-      setToken: jasmine.createSpy('setToken'),
-      setUserInfo: jasmine.createSpy('setUserInfo')
+      setToken: vi.fn().mockName('setToken'),
+      setUserInfo: vi.fn().mockName('setUserInfo')
     };
-    const refresh = { setToken: jasmine.createSpy('setToken') };
-    const tokens = { stop: jasmine.createSpy('stop'), start: jasmine.createSpy('start') };
+    const refresh = { setToken: vi.fn().mockName('setToken') };
+    const tokens = { stop: vi.fn().mockName('stop'), start: vi.fn().mockName('start') };
     const component = new ReauthDialogComponent(data, ref as any, rpc as any, access as any, refresh as any, tokens as any);
     return { component, ref, rpc, access, refresh, tokens };
   }
@@ -36,7 +36,7 @@ describe('ReauthDialogComponent (0070 E3)', () => {
     const { component, ref, rpc, access, refresh, tokens } = create(of(reply(7)));
     component.password.setValue('pw');
     component.submit();
-    expect(rpc.signin$.calls.mostRecent().args[0].username).toBe('richard');
+    expect(vi.mocked(rpc.signin$).mock.lastCall![0].username).toBe('richard');
     expect(access.setToken).toHaveBeenCalledWith('a');
     expect(access.setUserInfo).toHaveBeenCalledWith(7, 'richard', 'Richard', 's', 'EDITOR');
     expect(refresh.setToken).toHaveBeenCalledWith('r');
@@ -60,7 +60,7 @@ describe('ReauthDialogComponent (0070 E3)', () => {
     component.submit();
     expect(ref.close).not.toHaveBeenCalled();
     expect(component.error).toBeTruthy();
-    expect(component.busy).toBeFalse();
+    expect(component.busy).toBe(false);
     expect(component.password.value).toBe('');
   });
 
@@ -70,7 +70,7 @@ describe('ReauthDialogComponent (0070 E3)', () => {
       providers: [
         provideNoopAnimations(),
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: RpcService, useValue: { signin$: () => of(reply(7)) } },
         { provide: AccessTokenService, useValue: { beginAuthentication: () => 1, authenticationGeneration: 1, setToken: () => {}, setUserInfo: () => {} } },
         { provide: RefreshTokenService, useValue: { setToken: () => {} } },
@@ -82,11 +82,11 @@ describe('ReauthDialogComponent (0070 E3)', () => {
     const form: HTMLFormElement = fixture.nativeElement.querySelector('form');
     const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type=password]');
     expect(input.getAttribute('name')).toBeNull();
-    const submit = spyOn(fixture.componentInstance, 'submit');
+    const submit = vi.spyOn(fixture.componentInstance, 'submit').mockReturnValue(undefined);
     const event = new Event('submit', { cancelable: true });
     form.dispatchEvent(event);
     expect(submit).toHaveBeenCalled();
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('offers signing in as someone else', () => {

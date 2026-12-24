@@ -11,7 +11,7 @@ describe('RegisterComponent', () => {
       {} as any,
       rpcService,
       {} as any,
-      { clear: jasmine.createSpy('clear'), ...alertService } as any
+      { clear: vi.fn().mockName('clear'), ...alertService } as any
     );
   }
 
@@ -28,29 +28,29 @@ describe('RegisterComponent', () => {
   }
 
   it('starts with an invalid registration form', () => {
-    expect(createComponent().form.valid).toBeFalse();
+    expect(createComponent().form.valid).toBe(false);
   });
 
   // 0084-DEF F3: the form's rules match the Responder's.
   it('needs at least 3 characters for Known as', () => {
     const component = createComponent();
     component.knownas.setValue('Al');
-    expect(component.knownas.hasError('minlength')).toBeTrue();
+    expect(component.knownas.hasError('minlength')).toBe(true);
     component.knownas.setValue('Als');
-    expect(component.knownas.valid).toBeTrue();
+    expect(component.knownas.valid).toBe(true);
   });
 
   it('allows a password of at most 64 characters', () => {
     const component = createComponent();
     component.password.setValue('Aa1!' + 'x'.repeat(60));
-    expect(component.password.valid).toBeTrue();
+    expect(component.password.valid).toBe(true);
     component.password.setValue('Aa1!' + 'x'.repeat(61));
-    expect(component.password.hasError('maxlength')).toBeTrue();
+    expect(component.password.hasError('maxlength')).toBe(true);
   });
 
   // 0084-DEF F1/F2, 0088-FEAT: the Responder's reason is worded and shown on the field at fault.
   it('shows the reason and marks the field at fault, keeping the entries', () => {
-    const error = jasmine.createSpy('error');
+    const error = vi.fn().mockName('error');
     const refusal = new RpcError(400, 'fieldBadPhone', undefined, ['phone']);
     const component = createComponent({ register$: () => throwError(() => refusal) }, { error });
     fillValidForm(component);
@@ -58,24 +58,24 @@ describe('RegisterComponent', () => {
     component.onSubmit();
 
     expect(error).toHaveBeenCalledWith('Phone is not a valid phone number');
-    expect(component.phone.hasError('server')).toBeTrue();
-    expect(component.phone.touched).toBeTrue();
+    expect(component.phone.hasError('server')).toBe(true);
+    expect(component.phone.touched).toBe(true);
     expect(component.getErrorMessage(component.phone)).toBe('Phone is not a valid phone number');
     expect(component.form.value.username).toBe('someone');
 
     component.phone.setValue('01256 456780');
-    expect(component.phone.hasError('server')).toBeFalse();
+    expect(component.phone.hasError('server')).toBe(false);
   });
 
   // 0084-DEF: the Responder replies with the new id as a bare number.
   it('reports the new id and goes to sign-in after registering', () => {
-    const info = jasmine.createSpy('info');
-    const router = { navigateByUrl: jasmine.createSpy('navigateByUrl') };
+    const info = vi.fn().mockName('info');
+    const router = { navigateByUrl: vi.fn().mockName('navigateByUrl') };
     const component = new RegisterComponent(
       {} as any, {} as any, {} as any,
       { register$: () => of(42) } as any,
       router as any,
-      { clear: jasmine.createSpy('clear'), info } as any
+      { clear: vi.fn().mockName('clear'), info } as any
     );
     fillValidForm(component);
 
@@ -86,7 +86,7 @@ describe('RegisterComponent', () => {
   });
 
   it('shows a reason without a field in the alert only', () => {
-    const error = jasmine.createSpy('error');
+    const error = vi.fn().mockName('error');
     const refusal = new RpcError(400, 'alreadyRegistered');
     const component = createComponent({ register$: () => throwError(() => refusal) }, { error });
     fillValidForm(component);
@@ -94,6 +94,6 @@ describe('RegisterComponent', () => {
     component.onSubmit();
 
     expect(error).toHaveBeenCalledWith('That username is already registered');
-    expect(component.form.valid).toBeTrue();
+    expect(component.form.valid).toBe(true);
   });
 });

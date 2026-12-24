@@ -14,7 +14,9 @@ describe('TopbarComponent (0085)', () => {
     await TestBed.configureTestingModule({
       imports: [TopbarComponent],
       providers: [provideNoopAnimations(),
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        { provide: Router, useValue: {
+            navigate: vi.fn() .mockName('Router.navigate')
+          } },
         { provide: AccessTokenService, useValue: { isAdmin: false } },
         { provide: SignOutActionService, useValue: { requestSignOut: () => Promise.resolve(true) } }]
     }).compileComponents();

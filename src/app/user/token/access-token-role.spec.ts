@@ -16,18 +16,18 @@ describe('AccessTokenService role', () => {
   it('stores the role with the user info and clears it with them', () => {
     service.setUserInfo(5, 'richard', 'Richard', 'session-1', 'ADMIN');
     expect(service.role).toBe('ADMIN');
-    expect(service.isAdmin).toBeTrue();
+    expect(service.isAdmin).toBe(true);
     expect(sessionStorage.getItem('accessToken.role')).toBe('ADMIN');
 
     service.clearUserInfo();
     expect(service.role).toBeNull();
-    expect(service.isAdmin).toBeFalse();
+    expect(service.isAdmin).toBe(false);
     expect(sessionStorage.getItem('accessToken.role')).toBeNull();
   });
 
   it('treats a missing role as not ADMIN', () => {
     service.setUserInfo(7, 'alice', 'Alice', 'session-2');
     expect(service.role).toBeNull();
-    expect(service.isAdmin).toBeFalse();
+    expect(service.isAdmin).toBe(false);
   });
 });

@@ -17,7 +17,7 @@ describe('AdminGuard', () => {
   }
 
   it('lets an ADMIN in', () => {
-    expect(guardWith('t', true).canActivate(route, state)).toBeTrue();
+    expect(guardWith('t', true).canActivate(route, state)).toBe(true);
   });
 
   it('sends other signed-in users to the diaries', () => {

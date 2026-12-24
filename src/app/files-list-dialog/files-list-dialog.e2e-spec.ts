@@ -90,9 +90,9 @@ describe('0030 real browser/database/MQTT deletion', () => {
       expect(deleted.retained['diaries/images/' + uploaded.imageId]).toBeUndefined();
       expect(card('protected.png')).toBeDefined();
       // No public generic-delete wrapper exists; use the same authenticated transport.
-      await expectAsync(firstValueFrom((rpc as any).authorisedRpcRequest(client, 'diaries/rpc/step9-generic/response',
+      await expect(firstValueFrom((rpc as any).authorisedRpcRequest(client, 'diaries/rpc/step9-generic/response',
         { function: 'deleteFile', args: { name: 'protected.png', subdir: 'step9/images' } }, ReplyHandler.getBufferAsObject)))
-        .toBeRejectedWith(jasmine.objectContaining({ status: 409 }));
+        .rejects.toEqual(expect.objectContaining({ status: 409 }));
       const protectedState = await snapshot('generic-delete-rejected');
       expect(protectedState).toEqual(deleted);
       await choose('uncatalogued.png', 'Delete image');
@@ -107,7 +107,7 @@ describe('0030 real browser/database/MQTT deletion', () => {
       expect(restored.rows).toContain([again.imageId, 'step9/images/disposable.png']);
       expect(restored.retained['diaries/images/' + again.imageId]).toBeDefined();
       expect(restored.retained['diaries/images/' + other.imageId]).toBeDefined();
-      await expectAsync(firstValueFrom(rpc.uploadFile$(file('disposable.png'), 'step9/images'))).toBeRejectedWith(jasmine.objectContaining({ status: 409 }));
+      await expect(firstValueFrom(rpc.uploadFile$(file('disposable.png'), 'step9/images'))).rejects.toEqual(expect.objectContaining({ status: 409 }));
       expect(await snapshot('duplicate-upload-rejected')).toEqual(restored);
     } finally {
       await fetch(cfg.baseUrl + '/evidence', { method: 'POST', body: JSON.stringify(checkpoints, null, 2) });

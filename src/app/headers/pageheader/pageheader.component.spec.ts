@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -49,13 +50,15 @@ describe('PageheaderComponent', () => {
       imports: [PageheaderComponent],
       providers: [
         provideNoopAnimations(),
-        { provide: SignOutActionService, useValue: { requestSignOut: jasmine.createSpy('requestSignOut').and.resolveTo(false) } },
+        { provide: SignOutActionService, useValue: { requestSignOut: vi.fn().mockName('requestSignOut').mockResolvedValue(false) } },
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ModelContext, useValue: modelContext },
         { provide: RpcService, useValue: { uploadFile$: () => of(null), listFiles$: () => of({}) } },
-        { provide: Dialog, useValue: jasmine.createSpyObj<Dialog>('Dialog', ['open']) },
-        { provide: Router, useValue: { url: '/fragment', navigate: jasmine.createSpy('navigate') } },
+        { provide: Dialog, useValue: {
+            open: vi.fn() .mockName('Dialog.open')
+          } },
+        { provide: Router, useValue: { url: '/fragment', navigate: vi.fn().mockName('navigate') } },
         AlertService
       ]
     })
@@ -71,7 +74,7 @@ describe('PageheaderComponent', () => {
   });
 
   it('keeps the List files output (0085 E5: file actions are in the menu)', () => {
-    const listFiles = spyOn(component.listFiles, 'emit');
+    const listFiles = vi.spyOn(component.listFiles, 'emit').mockReturnValue(undefined);
     component.onListFilesClick();
     expect(listFiles).toHaveBeenCalled();
   });
@@ -80,16 +83,16 @@ describe('PageheaderComponent', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     expect(buttons.map(b => b.getAttribute('aria-label')))
       .toEqual(['Previous page', 'Previous fragment', 'Up to diary', 'Next fragment', 'Next page', 'Open page menu']);
-    expect(buttons.every(b => !!b.getAttribute('title'))).toBeTrue();
+    expect(buttons.every(b => !!b.getAttribute('title'))).toBe(true);
     expect(fixture.nativeElement.querySelector('nav.editor-nav[aria-label="Page navigation"]')).not.toBeNull();
   });
 
   it('emits previous/next page, previous/next fragment and up (0085)', () => {
-    const back = spyOn(component.back, 'emit');
-    const previousFragment = spyOn(component.previousFragment, 'emit');
-    const up = spyOn(component.up, 'emit');
-    const nextFragment = spyOn(component.nextFragment, 'emit');
-    const forward = spyOn(component.forward, 'emit');
+    const back = vi.spyOn(component.back, 'emit').mockReturnValue(undefined);
+    const previousFragment = vi.spyOn(component.previousFragment, 'emit').mockReturnValue(undefined);
+    const up = vi.spyOn(component.up, 'emit').mockReturnValue(undefined);
+    const nextFragment = vi.spyOn(component.nextFragment, 'emit').mockReturnValue(undefined);
+    const forward = vi.spyOn(component.forward, 'emit').mockReturnValue(undefined);
     const nav = fixture.nativeElement.querySelector('nav.editor-nav') as HTMLElement;
     const click = (label: string) => (nav.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement).click();
 
@@ -122,22 +125,22 @@ describe('PageheaderComponent', () => {
     await menu.open();
     const items = await menu.getItems();
     const texts = await Promise.all(items.map(item => item.getText()));
-    expect(texts.some(t => /Upload image/.test(t))).toBeTrue();
-    expect(texts.some(t => /Files/.test(t))).toBeTrue();
+    expect(texts.some(t => /Upload image/.test(t))).toBe(true);
+    expect(texts.some(t => /Files/.test(t))).toBe(true);
   });
 
   it('uploads to the original diary folder and opens it after success, preserving fragment selection', () => {
     const rpc = TestBed.inject(RpcService);
     const uploaded = new Subject<any>();
-    const upload = spyOn(rpc, 'uploadFile$').and.returnValue(uploaded);
-    const list = spyOn(rpc, 'listFiles$').and.returnValue(of({ subdir: '', items: [] }));
+    const upload = vi.spyOn(rpc, 'uploadFile$').mockReturnValue(uploaded);
+    const list = vi.spyOn(rpc, 'listFiles$').mockReturnValue(of({ subdir: '', items: [] }));
     const dialog = TestBed.inject(Dialog);
     const input = document.createElement('input');
     const file = new File(['synthetic'], 'image.png', { type: 'image/png' });
     Object.defineProperty(input, 'files', { value: [file] });
-    spyOn(input, 'click');
+    vi.spyOn(input, 'click').mockReturnValue(undefined);
     const create = document.createElement.bind(document);
-    spyOn(document, 'createElement').and.callFake(((tag: string, options?: ElementCreationOptions) =>
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string, options?: ElementCreationOptions) =>
       tag === 'input' ? input : create(tag, options)) as typeof document.createElement);
     const fragment = selectedFragment$.value;
     const marquee = selectedMarquee$.value;
@@ -145,7 +148,7 @@ describe('PageheaderComponent', () => {
     component.onUploadClick();
     modelContext.selectedDiary$.next({ id: 12, name: 'diary-1831' });
     input.dispatchEvent(new Event('change'));
-    expect(upload).toHaveBeenCalledOnceWith(file, 'diary-1830/images');
+    expect(upload).toHaveBeenCalledExactlyOnceWith(file, 'diary-1830/images');
     expect(list).not.toHaveBeenCalled();
     uploaded.next({ name: 'image.png', size: 9, url: '/files/diary-1830/images/image.png', imageId: 101,
       image: { id: 101, relativePath: 'diary-1830/images/image.png', mimeType: 'image/png' } });
@@ -153,7 +156,7 @@ describe('PageheaderComponent', () => {
     // 0092-FEAT (Q3): the folder is listed once, by the dialog, not before opening it.
     expect(list).not.toHaveBeenCalled();
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    const [dialogComponent, options] = (dialog.open as jasmine.Spy).calls.mostRecent().args;
+    const [dialogComponent, options] = vi.mocked((dialog.open as Mock)).mock.lastCall!;
     expect(dialogComponent).toBe(FilesListDialogComponent);
     expect(options.data.path$.value).toBe('/diary-1830/images');
     expect(selectedFragment$.value).toBe(fragment);
@@ -163,9 +166,9 @@ describe('PageheaderComponent', () => {
   it('prevents uploads without a selected diary instead of falling back to the root', () => {
     modelContext.selectedDiary$.next(null);
     fixture.detectChanges();
-    const upload = spyOn(TestBed.inject(RpcService), 'uploadFile$');
-    const create = spyOn(document, 'createElement').and.callThrough();
-    const warning = spyOn(TestBed.inject(AlertService), 'warning');
+    const upload = vi.spyOn(TestBed.inject(RpcService), 'uploadFile$').mockImplementation(() => undefined as any);
+    const create = vi.spyOn(document, 'createElement');
+    const warning = vi.spyOn(TestBed.inject(AlertService), 'warning').mockReturnValue(undefined);
 
     component.onUploadClick();
 
@@ -184,7 +187,7 @@ describe('PageheaderComponent', () => {
     await menu.clickItem({ text: /About/ });
     const dialog = TestBed.inject(Dialog);
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    const [, options] = (dialog.open as jasmine.Spy).calls.mostRecent().args;
+    const [, options] = vi.mocked((dialog.open as Mock)).mock.lastCall!;
     expect(options.data.diaryName).toBe('diary-1830');
   });
 

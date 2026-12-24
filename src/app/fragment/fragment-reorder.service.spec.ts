@@ -11,10 +11,10 @@ describe('FragmentReorderService', () => {
   } as Fragment);
 
   function fixture() {
-    const rpc = { updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(of(1)) };
+    const rpc = { updateFragment$: vi.fn().mockName('updateFragment$').mockReturnValue(of(1)) };
     const locks = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit').and.resolveTo()
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit').mockResolvedValue(undefined)
     };
     return { service: new FragmentReorderService(rpc as any, locks as any), rpc, locks };
   }
@@ -29,10 +29,10 @@ describe('FragmentReorderService', () => {
       expect(plan.moved.sequence).toBe(1003);
       expect(original.map(f => f.sequence)).toEqual([1, 2, 3]);
       const rendered: Fragment[][] = [];
-      expect(await service.persist(plan, rows => rendered.push(rows))).toBeTrue();
+      expect(await service.persist(plan, rows => rendered.push(rows))).toBe(true);
       expect(rendered[0]).toBe(plan.display);
-      expect(rpc.updateFragment$).toHaveBeenCalledOnceWith(plan.moved);
-      expect(locks.lockFragmentForEdit).toHaveBeenCalledOnceWith(11);
+      expect(rpc.updateFragment$).toHaveBeenCalledExactlyOnceWith(plan.moved);
+      expect(locks.lockFragmentForEdit).toHaveBeenCalledExactlyOnceWith(11);
       expect(locks.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
       if (annual) {
         expect(plan.moved.month).toBeNull();
@@ -56,10 +56,10 @@ describe('FragmentReorderService', () => {
 
   it('does not mutate the list or call RPC if lock is denied', async () => {
     const { service, rpc, locks } = fixture();
-    locks.lockFragmentForEdit.and.resolveTo(false);
+    locks.lockFragmentForEdit.mockResolvedValue(false);
     const plan = service.plan([fragment(1, 1), fragment(2, 2)], 0, 1)!;
-    const display = jasmine.createSpy('display');
-    expect(await service.persist(plan, display)).toBeFalse();
+    const display = vi.fn().mockName('display');
+    expect(await service.persist(plan, display)).toBe(false);
     expect(display).not.toHaveBeenCalled();
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
     expect(locks.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
@@ -68,11 +68,11 @@ describe('FragmentReorderService', () => {
   it('unlocks and propagates failure for component-specific rollback and alert', async () => {
     const { service, rpc, locks } = fixture();
     const failure = new Error('RPC failed');
-    rpc.updateFragment$.and.returnValue(throwError(() => failure));
+    rpc.updateFragment$.mockReturnValue(throwError(() => failure));
     const plan = service.plan([fragment(1, 1), fragment(2, 2)], 0, 1)!;
-    const display = jasmine.createSpy('display');
-    await expectAsync(service.persist(plan, display)).toBeRejectedWith(failure);
-    expect(display).toHaveBeenCalledOnceWith(plan.display);
-    expect(locks.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(1);
+    const display = vi.fn().mockName('display');
+    await expect(service.persist(plan, display)).rejects.toEqual(failure);
+    expect(display).toHaveBeenCalledExactlyOnceWith(plan.display);
+    expect(locks.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

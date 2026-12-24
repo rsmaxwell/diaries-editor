@@ -9,15 +9,15 @@ describe('sign-out navigation guard', () => {
     TestBed.configureTestingModule({ providers: [{ provide: EditorSignOutService, useValue: service }] });
     const check = () => TestBed.runInInjectionContext(() => preventNavigationDuringSignOut(
       {}, {} as ActivatedRouteSnapshot, {} as RouterStateSnapshot, {} as RouterStateSnapshot));
-    expect(check()).toBeTrue();
+    expect(check()).toBe(true);
     let decide!: (choice: 'cancel') => void;
     service.register({ freeze() {}, settle: async () => {}, hasUnsavedEdits: () => true,
       save: async () => {}, releaseLocks: async () => {}, resume() {} });
     const pending = service.signOut(() => new Promise(resolve => { decide = resolve; }), () => {});
     await Promise.resolve();
-    expect(check()).toBeFalse();
+    expect(check()).toBe(false);
     decide('cancel');
     expect(await pending).toBe('cancelled');
-    expect(check()).toBeTrue();
+    expect(check()).toBe(true);
   });
 });

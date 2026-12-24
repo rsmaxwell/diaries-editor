@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-rem Diaries client regression: all Angular unit tests and build.
+rem Diaries Editor regression: all unit tests (Vitest) and the build.
 rem Run from CMD, or invoke using cmd.exe /c from Cygwin.
 
 pushd "%~dp0..\.." || (
@@ -9,7 +9,7 @@ pushd "%~dp0..\.." || (
 )
 
 echo.
-echo Diaries client regression checks
+echo Diaries Editor regression checks
 echo Working directory: %CD%
 echo.
 
@@ -25,15 +25,16 @@ if not exist "node_modules\" (
   exit /b 1
 )
 
-echo === Angular unit tests - ChromeHeadless, single run ===
-call npm.cmd test -- --watch=false --browsers=ChromeHeadless
+rem 0100-CHG: Vitest in Node + jsdom (no browser); vitest-quiet.config.mts shows console output only from failing tests.
+echo === Unit tests - Vitest, single run ===
+call npm.cmd test -- --watch=false --runner-config=vitest-quiet.config.mts
 if errorlevel 1 (
   echo.
-  echo FAIL: Angular unit tests.
+  echo FAIL: unit tests.
   popd
   exit /b 1
 )
-echo PASS: Angular unit tests
+echo PASS: unit tests
 
 echo.
 echo === Angular build ===
@@ -47,6 +48,6 @@ if errorlevel 1 (
 echo PASS: Angular build
 
 echo.
-echo PASS: All Diaries client regression checks
+echo PASS: All Diaries Editor regression checks
 popd
 exit /b 0

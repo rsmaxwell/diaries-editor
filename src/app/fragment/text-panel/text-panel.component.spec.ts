@@ -43,32 +43,32 @@ describe('TextPanelComponent', () => {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(null);
     const selectedDiary$ = new BehaviorSubject({ id: 3, version: 1, sequence: 3, name: 'diary-1831' });
     const rpcService = {
-      updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(updateResult$),
-      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(updateResult$)
+      updateFragment$: vi.fn().mockName('updateFragment$').mockReturnValue(updateResult$),
+      updateImageReference$: vi.fn().mockName('updateImageReference$').mockReturnValue(updateResult$)
     };
     const accessTokenService = {
       userId: 7,
       username: 'reader',
       knownAs: 'Reader',
       sessionId: 'session-1',
-      clearToken: jasmine.createSpy('clearToken')
+      clearToken: vi.fn().mockName('clearToken')
     };
 
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragment: jasmine.createSpy('unlockFragment').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit').and.resolveTo()
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragment: vi.fn().mockName('unlockFragment').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit').mockResolvedValue(undefined)
     };
 
     const component = new TextPanelComponent(
       { selectedFragment$, selectedDiary$ } as any,
       rpcService as any,
       accessTokenService as any,
-      { clearToken: jasmine.createSpy('clearToken') } as any,
-      { url: '/diary/1/2/17', navigateByUrl: jasmine.createSpy('navigateByUrl') } as any,
+      { clearToken: vi.fn().mockName('clearToken') } as any,
+      { url: '/diary/1/2/17', navigateByUrl: vi.fn().mockName('navigateByUrl') } as any,
       fragmentLockService as any,
       {
-        getConfig: jasmine.createSpy('getConfig').and.resolveTo({
+        getConfig: vi.fn().mockName('getConfig').mockResolvedValue({
           baseUrl: 'https://example.test/diaries-responder',
           files: 'files'
         })
@@ -90,8 +90,8 @@ describe('TextPanelComponent', () => {
       lockSessionId: 'different-window-session'
     } });
 
-    expect(component.isLockedByMe).toBeFalse();
-    expect(component.isLockedByOther).toBeTrue();
+    expect(component.isLockedByMe).toBe(false);
+    expect(component.isLockedByOther).toBe(true);
     expect(component.lockButtonText).toBe('Locked by another window');
   });
 
@@ -107,9 +107,9 @@ describe('TextPanelComponent', () => {
 
     // A Quill-style Delta comparison: superfluous spans are not a text edit.
     (component as any).quill = {
-      enable: jasmine.createSpy('enable'),
+      enable: vi.fn().mockName('enable'),
       clipboard: {
-        convert: ({ html }: { html: string }) => {
+        convert: ({ html }: { html: string ; }) => {
           const element = document.createElement('div');
           element.innerHTML = html;
           return { ops: [{ insert: (element.textContent ?? '') + '\n' }] };
@@ -120,24 +120,26 @@ describe('TextPanelComponent', () => {
     component.form.get('body')!.setValue('<p>Changed text</p>', { emitEvent: false });
     (component as any).reconcileFragmentLock();
     await new Promise<void>(resolve => setTimeout(resolve, 0)); // ordinary completed RPC
-    expect(component.isLockedByMe).toBeTrue();
+    expect(component.isLockedByMe).toBe(true);
 
     // The displayed text and its formatting have been fully restored, but the
     // generated HTML is not byte-identical to the initially loaded HTML.
     component.form.get('body')!.setValue('<p><span>Original text</span></p>', { emitEvent: false });
-    expect(component.hasEdits).toBeFalse();
+    expect(component.hasEdits).toBe(false);
     (component as any).reconcileFragmentLock();
     await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(17, 'edits undone');
-    expect(component.isLockedByMe).toBeFalse();
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(17, 'edits undone');
+    expect(component.isLockedByMe).toBe(false);
   });
 
   it('releases a successful late lock when undo occurs before the lock reply', async () => {
     let completeLock!: (locked: boolean) => void;
     const pendingLock = new Promise<boolean>(resolve => completeLock = resolve);
     const { component, fragmentLockService } = createComponent();
-    fragmentLockService.lockFragmentForEdit.and.returnValue(pendingLock);
+    fragmentLockService.lockFragmentForEdit.mockReturnValue(pendingLock);
     const baseline = fragment({ lock: null });
     component.fragment = baseline;
     (component as any).originalYear = baseline.year;
@@ -152,14 +154,16 @@ describe('TextPanelComponent', () => {
     completeLock(true);
     await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(17, 'edits undone');
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(17, 'edits undone');
   });
 
   it('does not allow a pending unlock to cancel a new edit without reacquiring', async () => {
     let completeUnlock!: (unlocked: boolean) => void;
     const pendingUnlock = new Promise<boolean>(resolve => completeUnlock = resolve);
     const { component, fragmentLockService } = createComponent();
-    fragmentLockService.unlockFragment.and.returnValue(pendingUnlock);
+    fragmentLockService.unlockFragment.mockReturnValue(pendingUnlock);
     const baseline = fragment();
     component.fragment = baseline;
     (component as any).originalYear = baseline.year;
@@ -172,12 +176,12 @@ describe('TextPanelComponent', () => {
     component.form.get('body')!.setValue('<p>new edit</p>', { emitEvent: false });
     (component as any).reconcileFragmentLock();
     expect(fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(component.isLockTransitioning).toBeTrue();
+    expect(component.isLockTransitioning).toBe(true);
 
     completeUnlock(true);
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(17);
-    expect(component.isLockedByMe).toBeTrue();
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledExactlyOnceWith(17);
+    expect(component.isLockedByMe).toBe(true);
   });
 
   it('does not reacquire a released lock during sign-out cleanup', async () => {
@@ -186,32 +190,32 @@ describe('TextPanelComponent', () => {
     component.form.get('body')!.setValue('<p>unsaved</p>', { emitEvent: false });
     component.suspendLockReconciliation();
     await component.releaseLocksForSignOut();
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(17, 'sign out');
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledExactlyOnceWith(17, 'sign out');
     expect(fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     expect(component.form.get('body')!.value).toBe('<p>unsaved</p>');
-    expect(component.isLockedByMe).toBeFalse();
+    expect(component.isLockedByMe).toBe(false);
   });
 
   it('rejects sign-out cleanup on unlock failure and permits retry', async () => {
     const { component, fragmentLockService } = createComponent();
     component.fragment = fragment();
-    fragmentLockService.unlockFragment.and.resolveTo(false);
+    fragmentLockService.unlockFragment.mockResolvedValue(false);
     component.suspendLockReconciliation();
-    await expectAsync(component.releaseLocksForSignOut()).toBeRejectedWithError('Could not release fragment 17 before sign out');
-    expect(component.isLockedByMe).toBeTrue();
-    fragmentLockService.unlockFragment.and.resolveTo(true);
+    await expect(component.releaseLocksForSignOut()).rejects.toThrowError('Could not release fragment 17 before sign out');
+    expect(component.isLockedByMe).toBe(true);
+    fragmentLockService.unlockFragment.mockResolvedValue(true);
     await component.releaseLocksForSignOut();
-    expect(component.isLockedByMe).toBeFalse();
+    expect(component.isLockedByMe).toBe(false);
   });
 
   it('retries a failed earlier unlock even after the selection changes', async () => {
     const { component, fragmentLockService } = createComponent();
     component.fragment = fragment();
     component.suspendLockReconciliation();
-    fragmentLockService.unlockFragment.and.resolveTo(false);
+    fragmentLockService.unlockFragment.mockResolvedValue(false);
     await (component as any).releaseFragmentLock(17, 'switching fragment');
     component.fragment = fragment({ id: 18, lock: null });
-    fragmentLockService.unlockFragment.and.resolveTo(true);
+    fragmentLockService.unlockFragment.mockResolvedValue(true);
     await component.releaseLocksForSignOut();
     expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(17, 'sign out');
     expect(component.fragment.id).toBe(18);
@@ -229,8 +233,8 @@ describe('TextPanelComponent', () => {
       }
     });
 
-    expect(component.isLockedByMe).toBeFalse();
-    expect(component.isLockedByOther).toBeTrue();
+    expect(component.isLockedByMe).toBe(false);
+    expect(component.isLockedByOther).toBe(true);
     expect(component.lockButtonText).toBe('Locked by Archivist');
   });
 
@@ -246,13 +250,13 @@ describe('TextPanelComponent', () => {
     component.onSave();
     component.onSave();
 
-    expect(component.saveInFlight).toBeTrue();
+    expect(component.saveInFlight).toBe(true);
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
 
     updateResult$.next(component.fragment);
     updateResult$.complete();
 
-    expect(component.saveInFlight).toBeFalse();
+    expect(component.saveInFlight).toBe(false);
     expect(component.fragment?.lock).toBeNull();
   });
 
@@ -268,12 +272,12 @@ describe('TextPanelComponent', () => {
     expect(editorText).toContain(
       'https://example.test/diaries-responder/files/diary-1831/images/img2753-image-white-swan-alnwick.png'
     );
-    expect(component.hasEdits).toBeFalse();
+    expect(component.hasEdits).toBe(false);
 
     component.form.get('body')!.setValue(editorText.replace('</figure>', '<figcaption>White Swan</figcaption></figure>'));
     component.onSave();
 
-    const payload = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
+    const payload = vi.mocked(rpcService.updateFragment$).mock.lastCall![0] as Fragment;
     expect(payload.text).toContain('src="images/img2753-image-white-swan-alnwick.png"');
     expect(payload.text).toContain('<figcaption>White Swan</figcaption>');
 
@@ -300,12 +304,12 @@ describe('TextPanelComponent', () => {
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
     expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
-    const payload = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
+    const payload = vi.mocked(rpcService.updateFragment$).mock.lastCall![0] as Fragment;
     expect(payload.imageId).toBe(101);
 
     const wireRequest = UpdateFragmentRequest.fromFragment(payload);
-    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(wireRequest, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(wireRequest, 'imageId')).toBe(false);
   });
 
 
@@ -321,16 +325,18 @@ describe('TextPanelComponent', () => {
 
     await (component as any).lockCurrentFragmentForBodyEdit(image.id);
 
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(image.id);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(image.id);
     expect(component.fragment?.imageId).toBe(101);
-    expect(component.isLockedByMe).toBeTrue();
+    expect(component.isLockedByMe).toBe(true);
   });
 
   it('unlocks the original IMAGE Fragment if its body lock completes after selection switches type', async () => {
     let resolveLock!: (value: boolean) => void;
     const pendingLock = new Promise<boolean>(resolve => resolveLock = resolve);
     const { component, fragmentLockService } = createComponent();
-    fragmentLockService.lockFragmentForEdit.and.returnValue(pendingLock);
+    fragmentLockService.lockFragmentForEdit.mockReturnValue(pendingLock);
 
     const image = fragment({
       id: 17,
@@ -355,7 +361,9 @@ describe('TextPanelComponent', () => {
     resolveLock(true);
     await acquiring;
 
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(
       image.id,
       'body edit lock completed after fragment switch'
     );
@@ -367,7 +375,7 @@ describe('TextPanelComponent', () => {
     let resolveLock!: (value: boolean) => void;
     const pendingLock = new Promise<boolean>(resolve => resolveLock = resolve);
     const { component, fragmentLockService } = createComponent();
-    fragmentLockService.lockFragmentForEdit.and.returnValue(pendingLock);
+    fragmentLockService.lockFragmentForEdit.mockReturnValue(pendingLock);
 
     const image = fragment({
       pageId: 12,
@@ -382,11 +390,13 @@ describe('TextPanelComponent', () => {
     resolveLock(true);
     await acquiring;
 
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(
       image.id,
       'body edit lock completed after editor destroy'
     );
-    expect(component.isLockedByMe).toBeFalse();
+    expect(component.isLockedByMe).toBe(false);
   });
 
   it('edits an IMAGE Fragment date through the ordinary update path and preserves imageId', async () => {
@@ -404,24 +414,26 @@ describe('TextPanelComponent', () => {
     (component as any).originalDay = image.day;
     (component as any).editorServerText = image.text;
     component.form.get('body')!.setValue(image.text, { emitEvent: false });
-    component.picker = { open: jasmine.createSpy('open') } as any;
+    component.picker = { open: vi.fn().mockName('open') } as any;
 
     await component.editDate();
     component.onDateSelected({ value: new Date(1943, 0, 2) } as any);
     component.onSave();
 
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(image.id);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(image.id);
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
     expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
-    const payload = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
+    const payload = vi.mocked(rpcService.updateFragment$).mock.lastCall![0] as Fragment;
     expect(payload.year).toBe(1943);
     expect(payload.month).toBe(1);
     expect(payload.day).toBe(2);
     expect(payload.imageId).toBe(101);
     const wireRequest = UpdateFragmentRequest.fromFragment(payload);
-    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(wireRequest, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(wireRequest, 'imageId')).toBe(false);
   });
 
   it('releases an IMAGE date-edit lock when the picker closes without changes', async () => {
@@ -438,13 +450,15 @@ describe('TextPanelComponent', () => {
     (component as any).originalDay = image.day;
     (component as any).editorServerText = image.text;
     component.form.get('body')!.setValue(image.text, { emitEvent: false });
-    component.picker = { open: jasmine.createSpy('open') } as any;
+    component.picker = { open: vi.fn().mockName('open') } as any;
 
     await component.editDate();
     component.onDatePickerClosed();
     await Promise.resolve();
 
-    expect(fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragment).toHaveBeenCalledWith(
       image.id,
       'date picker closed without edits'
     );
@@ -528,7 +542,7 @@ describe('TextPanelComponent', () => {
     saveResult$.error(new Error('update failed'));
 
     expect(component.fragment?.id).toBe(marquee.id);
-    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(image.id);
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(image.id);
     component.ngOnDestroy();
   });
 
@@ -545,15 +559,15 @@ describe('TextPanelComponent', () => {
     component.form.get('body')!.setValue('<p>Important unsaved draft</p>', { emitEvent: false });
 
     component.onSave();
-    expect(component.saveInFlight).toBeTrue();
+    expect(component.saveInFlight).toBe(true);
     saveResult$.error(new Error('Status 400: bad request'));
 
-    expect(component.saveInFlight).toBeFalse();
+    expect(component.saveInFlight).toBe(false);
     expect(component.fragment?.version).toBe(item.version);
     expect(component.form.get('body')!.value).toBe('<p>Important unsaved draft</p>');
-    expect(component.hasEdits).toBeTrue();
+    expect(component.hasEdits).toBe(true);
     expect(component.saveError).toContain('Status 400: bad request');
-    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(item.id);
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(item.id);
   });
 
   it('rolls back the same IMAGE Fragment and invokes failed-edit unlock after an update failure', () => {
@@ -575,9 +589,9 @@ describe('TextPanelComponent', () => {
     expect(component.fragment?.imageId).toBe(101);
     expect(component.fragment?.text).toBe(image.text);
     expect(component.form.get('body')!.value).toBe('<p>Edited IMAGE text</p>');
-    expect(component.hasEdits).toBeTrue();
+    expect(component.hasEdits).toBe(true);
     expect(component.saveError).toContain('update failed');
-    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(image.id);
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(image.id);
     expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
   });
 
@@ -593,7 +607,7 @@ describe('TextPanelComponent', () => {
     expect(result).toBeUndefined();
     updateResult$.next(item);
     await saving;
-    expect(result).toBeTrue();
+    expect(result).toBe(true);
   });
 
   it('reports an empty transcription RPC response as failure and preserves text', async () => {
@@ -604,9 +618,9 @@ describe('TextPanelComponent', () => {
     component.form.get('body')!.setValue('<p>Edited</p>', { emitEvent: false });
     const saving = component.onSave();
     updateResult$.complete();
-    expect(await saving).toBeFalse();
+    expect(await saving).toBe(false);
     expect(component.form.get('body')!.value).toBe('<p>Edited</p>');
-    expect(component.hasEdits).toBeTrue();
+    expect(component.hasEdits).toBe(true);
   });
 
   it('preserves transcription and restores input when sign out is cancelled', async () => {
@@ -614,14 +628,14 @@ describe('TextPanelComponent', () => {
     const { component, fragmentLockService } = createComponent(new Subject<Fragment>(), coordinator);
     component.fragment = fragment();
     component.form.get('body')!.setValue('<p>Draft</p>');
-    const end = jasmine.createSpy('end');
+    const end = vi.fn().mockName('end');
     expect(await coordinator.signOut(async () => {
-      expect(component.signOutFrozen).toBeTrue();
-      expect(component.form.get('body')!.disabled).toBeTrue();
+      expect(component.signOutFrozen).toBe(true);
+      expect(component.form.get('body')!.disabled).toBe(true);
       return 'cancel';
     }, end)).toBe('cancelled');
     expect(component.form.get('body')!.value).toBe('<p>Draft</p>');
-    expect(component.form.get('body')!.enabled).toBeTrue();
+    expect(component.form.get('body')!.enabled).toBe(true);
     expect(end).not.toHaveBeenCalled();
     expect(fragmentLockService.unlockFragment).not.toHaveBeenCalled();
   });
@@ -633,13 +647,13 @@ describe('TextPanelComponent', () => {
     component.fragment = item;
     component.form.get('body')!.setValue('<p>Draft</p>');
     const save = component.onSave();
-    const choose = jasmine.createSpy('choose').and.resolveTo('cancel');
-    const end = jasmine.createSpy('end');
+    const choose = vi.fn().mockName('choose').mockResolvedValue('cancel');
+    const end = vi.fn().mockName('end');
     const result = coordinator.signOut(choose, end);
     await Promise.resolve();
     expect(end).not.toHaveBeenCalled();
     updateResult$.next(item);
-    expect(await save).toBeTrue();
+    expect(await save).toBe(true);
     expect(await result).toBe('signed-out');
     expect(choose).not.toHaveBeenCalled();
     expect(end).toHaveBeenCalledTimes(1);
@@ -651,7 +665,7 @@ describe('TextPanelComponent', () => {
     const item = fragment();
     component.fragment = item;
     component.form.get('body')!.setValue('<p>Draft</p>');
-    const end = jasmine.createSpy('end');
+    const end = vi.fn().mockName('end');
     const result = coordinator.signOut(async () => 'save', end);
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
@@ -672,8 +686,8 @@ describe('TextPanelComponent', () => {
     expect(original.day).toBe(9);
     selectedFragment$.next(fragment({ lock: { ...original.lock!, lockTimeStamp: 2 } }));
     expect(component.fragment?.day).toBe(10);
-    expect(component.hasEdits).toBeTrue();
-    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.hasEdits).toBe(true);
+    expect(component.retainedEditConflict).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -687,9 +701,9 @@ describe('TextPanelComponent', () => {
     selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>' }));
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
     expect(component.fragment?.version).toBe(4);
-    expect(component.hasEdits).toBeTrue();
-    expect(component.retainedEditConflict).toBeTrue();
-    expect(await component.onSave()).toBeFalse();
+    expect(component.hasEdits).toBe(true);
+    expect(component.retainedEditConflict).toBe(true);
+    expect(await component.onSave()).toBe(false);
     expect(rpcService.updateFragment$).not.toHaveBeenCalled();
     component.ngOnDestroy();
   });
@@ -702,15 +716,15 @@ describe('TextPanelComponent', () => {
     await Promise.resolve();
     await Promise.resolve();
     component.form.get('body')!.setValue('<p>My draft</p>', { emitEvent: false });
-    const end = jasmine.createSpy('end');
-    await expectAsync(coordinator.signOut(async () => {
+    const end = vi.fn().mockName('end');
+    await expect(coordinator.signOut(async () => {
       selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>' }));
       return 'save';
-    }, end)).toBeRejectedWithError(/Transcription changed on the server/);
+    }, end)).rejects.toThrowError(/Transcription changed on the server/);
     expect(end).not.toHaveBeenCalled();
     expect(rpcService.updateFragment$).not.toHaveBeenCalled();
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
-    expect(component.signOutFrozen).toBeFalse();
+    expect(component.signOutFrozen).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -723,8 +737,8 @@ describe('TextPanelComponent', () => {
     selectedFragment$.next(fragment({ version: 5, day: 11, text: '<p>New server text</p>' }));
     expect(component.form.get('body')!.value).toBe('<p>New server text</p>');
     expect(component.fragment?.day).toBe(11);
-    expect(component.hasEdits).toBeFalse();
-    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.hasEdits).toBe(false);
+    expect(component.retainedEditConflict).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -753,28 +767,28 @@ describe('TextPanelComponent', () => {
   }
 
   it('refreshes its lock at most once a minute and only after input (0069 E1)', async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     try {
       const { component, fragmentLockService } = await editingWithLock();
-      expect(component.isLockedByMe).toBeTrue();
+      expect(component.isLockedByMe).toBe(true);
       expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
 
-      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS); // no input since the lock
+      vi.advanceTimersByTime(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS); // no input since the lock
       await settle();
       expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
 
       (component as any).inputSinceLockRefresh = true; // the user typed
-      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS);
+      vi.advanceTimersByTime(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS);
       await settle();
       expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
       expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(17);
 
-      jasmine.clock().tick(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS * 3); // walked away
+      vi.advanceTimersByTime(TextPanelComponent.LOCK_REFRESH_INTERVAL_MS * 3); // walked away
       await settle();
       expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
       component.ngOnDestroy();
     } finally {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     }
   });
 
@@ -786,14 +800,14 @@ describe('TextPanelComponent', () => {
     await settle();
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
-    expect(component.lockExpired).toBeTrue();
-    expect(component.retainedEditConflict).toBeFalse();
+    expect(component.lockExpired).toBe(true);
+    expect(component.retainedEditConflict).toBe(false);
 
     (component as any).reconcileFragmentLock(); // the user types again
     await settle();
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
-    expect(component.isLockedByMe).toBeTrue();
-    expect(component.lockExpired).toBeFalse();
+    expect(component.isLockedByMe).toBe(true);
+    expect(component.lockExpired).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -802,14 +816,14 @@ describe('TextPanelComponent', () => {
     const { component, selectedFragment$, fragmentLockService, rpcService } = await editingWithLock(updateResult$);
     selectedFragment$.next(fragment({ lock: null }));
     await settle();
-    expect(component.lockExpired).toBeTrue();
+    expect(component.lockExpired).toBe(true);
 
     const saving = component.onSave();
     await settle();
     expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(2);
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
     updateResult$.next(fragment({ version: 5, text: '<p>My draft</p>', lock: null }));
-    expect(await saving).toBeTrue();
+    expect(await saving).toBe(true);
     component.ngOnDestroy();
   });
 
@@ -818,9 +832,9 @@ describe('TextPanelComponent', () => {
     const { component, fragmentLockService } = await editingWithLock(updateResult$);
     const saving = component.onSave();
     updateResult$.error(new Error('Stale update. incoming version: 4, original version: 5'));
-    expect(await saving).toBeFalse();
+    expect(await saving).toBe(false);
     await settle();
-    expect(component.retainedEditConflict).toBeTrue();
+    expect(component.retainedEditConflict).toBe(true);
     expect(component.saveError).toBeNull();
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledWith(17);
@@ -832,32 +846,32 @@ describe('TextPanelComponent', () => {
     const { component, selectedFragment$ } = await editingWithLock();
     selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>', lock: null }));
     await settle();
-    expect(component.retainedEditConflict).toBeTrue();
+    expect(component.retainedEditConflict).toBe(true);
 
-    const confirmSpy = spyOn(window, 'confirm');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => undefined as any);
     component.refreshFromServer();
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(component.form.get('body')!.value).toBe('<p>Other edit</p>');
     expect(component.fragment?.version).toBe(5);
-    expect(component.retainedEditConflict).toBeFalse();
-    expect(component.hasEdits).toBeFalse();
+    expect(component.retainedEditConflict).toBe(false);
+    expect(component.hasEdits).toBe(false);
     component.ngOnDestroy();
   });
 
   it('Refresh is offered with Save and undoes ordinary edits without asking (0085 E4)', async () => {
     const { component, fragmentLockService } = await editingWithLock();
-    expect(component.retainedEditConflict).toBeFalse();
-    expect(component.showSave).toBeTrue();
-    expect(component.showRefresh).toBeTrue();
+    expect(component.retainedEditConflict).toBe(false);
+    expect(component.showSave).toBe(true);
+    expect(component.showRefresh).toBe(true);
 
-    const confirmSpy = spyOn(window, 'confirm');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => undefined as any);
     component.refreshFromServer();
     await settle();
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(component.form.get('body')!.value).not.toBe('<p>My draft</p>');
-    expect(component.hasEdits).toBeFalse();
-    expect(component.showSave).toBeFalse();
-    expect(component.showRefresh).toBeFalse();
+    expect(component.hasEdits).toBe(false);
+    expect(component.showSave).toBe(false);
+    expect(component.showRefresh).toBe(false);
     expect(fragmentLockService.unlockFragment).toHaveBeenCalled();
     component.ngOnDestroy();
   });
@@ -865,17 +879,17 @@ describe('TextPanelComponent', () => {
   it('Copy puts the draft on the clipboard and reports failure without losing it (0069 E5)', async () => {
     const { component } = await editingWithLock();
     const clipboard = {
-      write: jasmine.createSpy('write').and.resolveTo(),
-      writeText: jasmine.createSpy('writeText').and.resolveTo()
+      write: vi.fn().mockName('write').mockResolvedValue(undefined),
+      writeText: vi.fn().mockName('writeText').mockResolvedValue(undefined)
     };
-    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue(clipboard as any);
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(clipboard as any);
 
     await component.copyDraft();
-    expect(clipboard.write.calls.count() + clipboard.writeText.calls.count()).toBe(1);
+    expect(vi.mocked(clipboard.write).mock.calls.length + vi.mocked(clipboard.writeText).mock.calls.length).toBe(1);
     expect(component.conflictActionMessage).toBe('Your text has been copied.');
 
-    clipboard.write.and.rejectWith(new Error('denied'));
-    clipboard.writeText.and.rejectWith(new Error('denied'));
+    clipboard.write.mockRejectedValue(new Error('denied'));
+    clipboard.writeText.mockRejectedValue(new Error('denied'));
     await component.copyDraft();
     expect(component.conflictActionMessage).toContain('Could not copy');
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
@@ -909,21 +923,21 @@ describe('TextPanelComponent', () => {
     await settle();
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
     expect(component.fragment?.day).toBe(10);
-    expect(component.hasEdits).toBeTrue();
-    expect(component.draftRestored).toBeTrue();
-    expect(component.retainedEditConflict).toBeFalse();
-    expect(component.lockExpired).toBeTrue();
+    expect(component.hasEdits).toBe(true);
+    expect(component.draftRestored).toBe(true);
+    expect(component.retainedEditConflict).toBe(false);
+    expect(component.lockExpired).toBe(true);
 
     const saving = component.onSave();
     await settle();
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
-    const sent = rpcService.updateFragment$.calls.mostRecent().args[0] as Fragment;
+    const sent = vi.mocked(rpcService.updateFragment$).mock.lastCall![0] as Fragment;
     expect(sent.day).toBe(10);
     expect(sent.version).toBe(4);
     updateResult$.next(fragment({ version: 5, day: 10, text: '<p>My draft</p>', lock: null }));
-    expect(await saving).toBeTrue();
+    expect(await saving).toBe(true);
     expect(drafts.get(7, 'fragment', 17)).toBeNull();
-    expect(component.draftRestored).toBeFalse();
+    expect(component.draftRestored).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -935,9 +949,9 @@ describe('TextPanelComponent', () => {
     selectedFragment$.next(fragment({ version: 5, text: '<p>Other edit</p>', lock: null }));
     await settle();
     expect(component.form.get('body')!.value).toBe('<p>My draft</p>');
-    expect(component.retainedEditConflict).toBeTrue();
+    expect(component.retainedEditConflict).toBe(true);
     expect(component.fragment?.version).toBe(4);
-    expect(await component.onSave()).toBeFalse();
+    expect(await component.onSave()).toBe(false);
     expect(rpcService.updateFragment$).not.toHaveBeenCalled();
 
     component.refreshFromServer(); // Discard and load latest
@@ -955,8 +969,8 @@ describe('TextPanelComponent', () => {
     selectedFragment$.next(fragment({ lock: null }));
     await settle();
     expect(component.form.get('body')!.value).toBe('<p>Original text</p>');
-    expect(component.hasEdits).toBeFalse();
-    expect(component.draftRestored).toBeFalse();
+    expect(component.hasEdits).toBe(false);
+    expect(component.draftRestored).toBe(false);
     component.ngOnDestroy();
   });
 
@@ -967,8 +981,8 @@ describe('TextPanelComponent', () => {
     component.ngOnInit();
     selectedFragment$.next(fragment({ lock: null }));
     await settle();
-    expect(component.hasEdits).toBeFalse();
-    expect(component.draftRestored).toBeFalse();
+    expect(component.hasEdits).toBe(false);
+    expect(component.draftRestored).toBe(false);
     expect(drafts.get(7, 'fragment', 17)).toBeNull();
     component.ngOnDestroy();
   });

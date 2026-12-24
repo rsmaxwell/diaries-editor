@@ -38,17 +38,17 @@ describe('ImageFragmentActionStateService', () => {
     try {
       // The service deliberately startWith(null), so assert the latest synchronous
       // derived state rather than the first transient "no retained selection" value.
-      expect(selectedIsImage).toBeTrue();
-      expect(selectedHasImage).toBeTrue();
+      expect(selectedIsImage).toBe(true);
+      expect(selectedHasImage).toBe(true);
 
       h.selectedFragment$.next({ ...image, imageId: null });
-      expect(selectedHasImage).toBeFalse();
+      expect(selectedHasImage).toBe(false);
 
       // 0093-CHG: image actions apply to any page fragment, with or without an Image.
       h.selectedFragment$.next(marquee);
-      expect(selectedIsImage).toBeTrue();
+      expect(selectedIsImage).toBe(true);
       h.selectedFragment$.next(null);
-      expect(selectedIsImage).toBeFalse();
+      expect(selectedIsImage).toBe(false);
     } finally {
       subscriptions.forEach(subscription => subscription.unsubscribe());
     }
@@ -56,36 +56,36 @@ describe('ImageFragmentActionStateService', () => {
 
   it('derives Add Image Fragment availability from authoritative diary/page/day context', async () => {
     const h = createHarness(marquee);
-    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBeTrue();
+    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBe(true);
 
     h.selectedPage$.next({ id: 23, diaryId: 11 });
-    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBeFalse();
+    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBe(false);
   });
 
   it('suppresses all duplicate Image authoring actions while Add is active', async () => {
     const h = createHarness(image);
 
-    expect(h.service.tryBeginAddImageFragment()).toBeTrue();
-    expect(h.service.tryBeginAddImageFragment()).toBeFalse();
-    expect(h.service.tryBeginImageMutation()).toBeFalse();
-    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBeFalse();
-    expect(await firstValueFrom(h.service.canSelectOrReplaceImage$.pipe(take(1)))).toBeFalse();
-    expect(await firstValueFrom(h.service.canClearImage$.pipe(take(1)))).toBeFalse();
+    expect(h.service.tryBeginAddImageFragment()).toBe(true);
+    expect(h.service.tryBeginAddImageFragment()).toBe(false);
+    expect(h.service.tryBeginImageMutation()).toBe(false);
+    expect(await firstValueFrom(h.service.canAddImageFragment$.pipe(take(1)))).toBe(false);
+    expect(await firstValueFrom(h.service.canSelectOrReplaceImage$.pipe(take(1)))).toBe(false);
+    expect(await firstValueFrom(h.service.canClearImage$.pipe(take(1)))).toBe(false);
 
     h.service.endAddImageFragment();
-    expect(await firstValueFrom(h.service.canSelectOrReplaceImage$.pipe(take(1)))).toBeTrue();
-    expect(await firstValueFrom(h.service.canClearImage$.pipe(take(1)))).toBeTrue();
+    expect(await firstValueFrom(h.service.canSelectOrReplaceImage$.pipe(take(1)))).toBe(true);
+    expect(await firstValueFrom(h.service.canClearImage$.pipe(take(1)))).toBe(true);
   });
 
   it('suppresses duplicate select/clear actions while an Image mutation workflow is active', async () => {
     const h = createHarness(image);
 
-    expect(h.service.tryBeginImageMutation()).toBeTrue();
-    expect(h.service.tryBeginImageMutation()).toBeFalse();
-    expect(h.service.tryBeginAddImageFragment()).toBeFalse();
-    expect(await firstValueFrom(h.service.imageMutationInFlight$.pipe(take(1)))).toBeTrue();
+    expect(h.service.tryBeginImageMutation()).toBe(true);
+    expect(h.service.tryBeginImageMutation()).toBe(false);
+    expect(h.service.tryBeginAddImageFragment()).toBe(false);
+    expect(await firstValueFrom(h.service.imageMutationInFlight$.pipe(take(1)))).toBe(true);
 
     h.service.endImageMutation();
-    expect(await firstValueFrom(h.service.imageMutationInFlight$.pipe(take(1)))).toBeFalse();
+    expect(await firstValueFrom(h.service.imageMutationInFlight$.pipe(take(1)))).toBe(false);
   });
 });

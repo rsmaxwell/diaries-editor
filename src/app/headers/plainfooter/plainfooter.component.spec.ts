@@ -14,7 +14,9 @@ describe('PlainfooterComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PlainfooterComponent],
       providers: [
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        { provide: Router, useValue: {
+            navigate: vi.fn() .mockName('Router.navigate')
+          } },
         { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } },
         { provide: RpcService, useValue: { getResponderVersion$: () => of({ version: 'responder-test' }) } }
       ]

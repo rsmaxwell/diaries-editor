@@ -16,11 +16,11 @@ describe('Fragment compatibility helpers', () => {
   });
 
   it('reports an image from a catalogue Image or a safe link (0093-CHG: no fragment type)', () => {
-    expect(hasImage(fragment())).toBeFalse();
-    expect(hasImage(fragment({ imageId: 91 }))).toBeTrue();
-    expect(hasImage(fragment({ imageLinkUrl: 'https://example.test/a' }))).toBeTrue();
-    expect(hasImage(fragment({ imageLinkUrl: 'javascript:alert(1)' }))).toBeFalse();
-    expect(hasImage(null)).toBeFalse();
+    expect(hasImage(fragment())).toBe(false);
+    expect(hasImage(fragment({ imageId: 91 }))).toBe(true);
+    expect(hasImage(fragment({ imageLinkUrl: 'https://example.test/a' }))).toBe(true);
+    expect(hasImage(fragment({ imageLinkUrl: 'javascript:alert(1)' }))).toBe(false);
+    expect(hasImage(null)).toBe(false);
   });
 
   it('sends Marquee geometry all-or-nothing on addFragment (0093-CHG)', () => {
@@ -36,10 +36,10 @@ describe('Fragment compatibility helpers', () => {
   });
 
   it('accepts only positive integer page ownership', () => {
-    expect(hasAuthoritativePage(fragment({ pageId: 2 }))).toBeTrue();
-    expect(hasAuthoritativePage(fragment({ pageId: null }))).toBeFalse();
-    expect(hasAuthoritativePage(fragment({ pageId: 0 }))).toBeFalse();
-    expect(hasAuthoritativePage(fragment({ pageId: 2.5 }))).toBeFalse();
+    expect(hasAuthoritativePage(fragment({ pageId: 2 }))).toBe(true);
+    expect(hasAuthoritativePage(fragment({ pageId: null }))).toBe(false);
+    expect(hasAuthoritativePage(fragment({ pageId: 0 }))).toBe(false);
+    expect(hasAuthoritativePage(fragment({ pageId: 2.5 }))).toBe(false);
   });
 
 
@@ -54,15 +54,15 @@ describe('Fragment compatibility helpers', () => {
       text: 'image text',
       imageId: 91
     });
-    expect(Object.hasOwn(withImage, 'id')).toBeFalse();
-    expect(Object.hasOwn(withImage, 'type')).toBeFalse();
-    expect(Object.hasOwn(withImage, 'marqueeId')).toBeFalse();
+    expect(Object.hasOwn(withImage, 'id')).toBe(false);
+    expect(Object.hasOwn(withImage, 'type')).toBe(false);
+    expect(Object.hasOwn(withImage, 'marqueeId')).toBe(false);
 
     const omitted = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, 'image text');
-    expect(Object.hasOwn(omitted, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(omitted, 'imageId')).toBe(false);
 
     const cleared = AddFragmentRequest.withoutMarquee(2, 1830, 1, 1, 2, 'image text', null);
-    expect(Object.hasOwn(cleared, 'imageId')).toBeTrue();
+    expect(Object.hasOwn(cleared, 'imageId')).toBe(true);
     expect(cleared.imageId).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('Fragment compatibility helpers', () => {
         lockUserId: 42,
         lockUserName: 'editor',
         lockKnownAs: 'Editor',
-        lockTimeStamp: 1_798_912_800_000,
+        lockTimeStamp: 1798912800000,
         lockSessionId: 'session-1'
       }
     }));
@@ -97,11 +97,11 @@ describe('Fragment compatibility helpers', () => {
       'version',
       'text'
     ]);
-    expect(Object.hasOwn(request, 'pageId')).toBeFalse();
-    expect(Object.hasOwn(request, 'type')).toBeFalse();
-    expect(Object.hasOwn(request, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(request, 'imageId')).toBeFalse();
-    expect(Object.hasOwn(request, 'lock')).toBeFalse();
+    expect(Object.hasOwn(request, 'pageId')).toBe(false);
+    expect(Object.hasOwn(request, 'type')).toBe(false);
+    expect(Object.hasOwn(request, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(request, 'imageId')).toBe(false);
+    expect(Object.hasOwn(request, 'lock')).toBe(false);
   });
 
   it('omits null dates from year-owned annual update requests for mqtt-rpc', () => {
@@ -120,8 +120,8 @@ describe('Fragment compatibility helpers', () => {
       id: 2355, year: 1830, sequence: 1, version: 0,
       text: '<p>Changed epilogue</p>'
     });
-    expect(Object.hasOwn(request, 'month')).toBeFalse();
-    expect(Object.hasOwn(request, 'day')).toBeFalse();
+    expect(Object.hasOwn(request, 'month')).toBe(false);
+    expect(Object.hasOwn(request, 'day')).toBe(false);
   });
 
   it('serializes deliberate IMAGE reference replacement with a positive imageId', () => {
@@ -142,9 +142,9 @@ describe('Fragment compatibility helpers', () => {
       text: 'text',
       imageId: 102
     });
-    expect(Object.hasOwn(request, 'pageId')).toBeFalse();
-    expect(Object.hasOwn(request, 'type')).toBeFalse();
-    expect(Object.hasOwn(request, 'marqueeId')).toBeFalse();
+    expect(Object.hasOwn(request, 'pageId')).toBe(false);
+    expect(Object.hasOwn(request, 'type')).toBe(false);
+    expect(Object.hasOwn(request, 'marqueeId')).toBe(false);
   });
 
   it('serializes deliberate IMAGE reference clear with explicit null', () => {
@@ -155,8 +155,8 @@ describe('Fragment compatibility helpers', () => {
 
     const request = UpdateImageReferenceRequest.forFragment(imageFragment, null);
 
-    expect(Object.hasOwn(request, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(request, 'imageId')).toBeTrue();
+    expect(Object.hasOwn(request, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(request, 'imageId')).toBe(true);
     expect(request.imageId).toBeNull();
     expect(JSON.parse(JSON.stringify(request)).imageId).toBeNull();
   });

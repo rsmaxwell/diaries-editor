@@ -1,14 +1,17 @@
+import type { MockedObject } from 'vitest';
 import { EditorSignOutService } from './editor-sign-out.service';
 import { FragmentLockService } from '../../fragment/fragment-lock.service';
 
 describe('EditorSignOutService', () => {
-  let locks: jasmine.SpyObj<FragmentLockService>;
+  let locks: MockedObject<FragmentLockService>;
   let service: EditorSignOutService;
   let events: string[];
   beforeEach(() => {
     events = [];
-    locks = jasmine.createSpyObj<FragmentLockService>('FragmentLockService', ['releaseSessionLocksForSignOut']);
-    locks.releaseSessionLocksForSignOut.and.callFake(async () => { events.push('session unlock'); });
+    locks = {
+      releaseSessionLocksForSignOut: vi.fn().mockName('FragmentLockService.releaseSessionLocksForSignOut')
+    } as unknown as MockedObject<FragmentLockService>;
+    locks.releaseSessionLocksForSignOut.mockImplementation(async () => { events.push('session unlock'); });
     service = new EditorSignOutService(locks);
   });
 
@@ -33,7 +36,7 @@ describe('EditorSignOutService', () => {
   });
 
   it('cleans session locks even when no editor is mounted', async () => {
-    const choose = jasmine.createSpy('choose');
+    const choose = vi.fn().mockName('choose');
     await service.signOut(choose, () => { events.push('end'); });
     expect(choose).not.toHaveBeenCalled();
     expect(events).toEqual(['session unlock', 'end']);
@@ -41,18 +44,18 @@ describe('EditorSignOutService', () => {
 
   it('preserves discard buffer and resumes editing after session unlock failure', async () => {
     const editor = registerEditor();
-    locks.releaseSessionLocksForSignOut.and.rejectWith(new Error('unlock failed'));
-    const end = jasmine.createSpy('end');
-    await expectAsync(service.signOut(async () => 'discard', end)).toBeRejectedWithError('unlock failed');
+    locks.releaseSessionLocksForSignOut.mockRejectedValue(new Error('unlock failed'));
+    const end = vi.fn().mockName('end');
+    await expect(service.signOut(async () => 'discard', end)).rejects.toThrowError('unlock failed');
     expect(end).not.toHaveBeenCalled();
-    expect(editor.hasUnsavedEdits()).toBeTrue();
+    expect(editor.hasUnsavedEdits()).toBe(true);
     expect(events).toEqual(['freeze', 'settle', 'editor unlock', 'resume']);
-    expect(service.inProgress).toBeFalse();
+    expect(service.inProgress).toBe(false);
   });
 
   it('does not release session locks when sign out is cancelled', async () => {
     registerEditor();
-    const end = jasmine.createSpy('end');
+    const end = vi.fn().mockName('end');
     expect(await service.signOut(async () => 'cancel', end)).toBe('cancelled');
     expect(locks.releaseSessionLocksForSignOut).not.toHaveBeenCalled();
     expect(end).not.toHaveBeenCalled();

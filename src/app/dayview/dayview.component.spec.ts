@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -16,11 +17,11 @@ import { DayviewComponent } from './dayview.component';
 describe('DayviewComponent', () => {
   let component: DayviewComponent;
   let fixture: ComponentFixture<DayviewComponent>;
-  let rpcService: jasmine.SpyObj<RpcService>;
-  let fragmentLockService: jasmine.SpyObj<FragmentLockService>;
-  let alertService: jasmine.SpyObj<AlertService>;
-  let router: jasmine.SpyObj<Router>;
-  let modelContext: jasmine.SpyObj<ModelContext>;
+  let rpcService: MockedObject<RpcService>;
+  let fragmentLockService: MockedObject<FragmentLockService>;
+  let alertService: MockedObject<AlertService>;
+  let router: MockedObject<Router>;
+  let modelContext: MockedObject<ModelContext>;
   let fragments$: BehaviorSubject<Fragment[]>;
   let selectedFragment$: BehaviorSubject<Fragment | null>;
   let selectedDiary$: BehaviorSubject<Diary>;
@@ -36,24 +37,27 @@ describe('DayviewComponent', () => {
       sequence: 1
     });
     catalogueImages = new Map();
-    rpcService = jasmine.createSpyObj<RpcService>('RpcService', ['updateFragment$', 'updateImageReference$']);
-    fragmentLockService = jasmine.createSpyObj<FragmentLockService>('FragmentLockService', [
-      'lockFragmentForEdit',
-      'unlockFragmentAfterFailedEdit'
-    ]);
-    alertService = jasmine.createSpyObj<AlertService>('AlertService', ['error']);
-    router = jasmine.createSpyObj<Router>('Router', ['navigate'], { url: '/day' });
-    modelContext = jasmine.createSpyObj<ModelContext>(
-      'ModelContext',
-      ['getLivePage$', 'getLiveImage$', 'setFragmentId', 'setMarqueeId'],
-      {
+    rpcService = {
+      updateFragment$: vi.fn().mockName('RpcService.updateFragment$'), updateImageReference$: vi.fn().mockName('RpcService.updateImageReference$')
+    } as unknown as MockedObject<RpcService>;
+    fragmentLockService = {
+      lockFragmentForEdit: vi.fn().mockName('FragmentLockService.lockFragmentForEdit'), unlockFragmentAfterFailedEdit: vi.fn().mockName('FragmentLockService.unlockFragmentAfterFailedEdit')
+    } as unknown as MockedObject<FragmentLockService>;
+    alertService = {
+      error: vi.fn().mockName('AlertService.error')
+    } as unknown as MockedObject<AlertService>;
+    router = {
+      navigate: vi.fn().mockName('Router.navigate'), url: '/day' } as unknown as MockedObject<Router>;
+    modelContext = {
+      getLivePage$: vi.fn(
+      ).mockName('ModelContext.getLivePage$'),
+      getLiveImage$: vi.fn().mockName('ModelContext.getLiveImage$'), setFragmentId: vi.fn().mockName('ModelContext.setFragmentId'), setMarqueeId: vi.fn().mockName('ModelContext.setMarqueeId'),
         selectFragmentsForDate$: fragments$,
         selectedFragment$,
         selectedDiary$
-      }
-    );
+      } as unknown as MockedObject<ModelContext>;
 
-    modelContext.getLiveImage$.and.callFake(id => {
+    modelContext.getLiveImage$.mockImplementation(id => {
       if (!catalogueImages.has(id)) {
         catalogueImages.set(id, new BehaviorSubject<CatalogueImage | null>(null));
       }
@@ -111,7 +115,7 @@ describe('DayviewComponent', () => {
 
     const warning = fixture.nativeElement.querySelector('.date-warning') as HTMLElement;
 
-    expect(component.isDateValid).toBeFalse();
+    expect(component.isDateValid).toBe(false);
     expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('1830-02-31');
     expect(warning.getAttribute('role')).toBe('alert');
     expect(warning.textContent).toContain('not a valid calendar date');
@@ -140,7 +144,7 @@ describe('DayviewComponent', () => {
     fixture.detectChanges();
 
     const items = Array.from(fixture.nativeElement.querySelectorAll('.fragment-item')) as HTMLElement[];
-    expect(items).toHaveSize(3);
+    expect(items).toHaveLength(3);
     expect(items.map(item => item.dataset['fragmentId'])).toEqual(['1', '2', '3']);
     expect(items.map(item => item.querySelector('.fragment-type'))).toEqual([null, null, null]);
     expect(items[1].querySelector('.fragment-image-reference')?.textContent?.trim()).toBe('Image ID: 101');
@@ -235,7 +239,7 @@ describe('DayviewComponent', () => {
 
   it('keeps fragment navigation separate from the accessible drag handle', () => {
     fragments$.next([fragment(1, 1)]);
-    modelContext.getLivePage$.and.returnValue(of({ diaryId: 5 } as any));
+    modelContext.getLivePage$.mockReturnValue(of({ diaryId: 5 } as any));
     fixture.detectChanges();
 
     const handle = fixture.nativeElement.querySelector('.drag-handle') as HTMLButtonElement;
@@ -245,8 +249,8 @@ describe('DayviewComponent', () => {
     expect(handle.closest('.fragment-link')).toBeNull();
 
     link.click();
-    expect(modelContext.getLivePage$).toHaveBeenCalledOnceWith(77);
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/diary', 5, 77, 1]);
+    expect(modelContext.getLivePage$).toHaveBeenCalledExactlyOnceWith(77);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 5, 77, 1]);
     expect(modelContext.setFragmentId).toHaveBeenCalledWith(1);
     expect(modelContext.setMarqueeId).not.toHaveBeenCalled();
   });
@@ -271,7 +275,9 @@ describe('DayviewComponent', () => {
 
     component.goToFragment(legacyImage);
 
-    expect(modelContext.setFragmentId).toHaveBeenCalledOnceWith(7);
+    expect(modelContext.setFragmentId).toHaveBeenCalledTimes(1);
+
+    expect(modelContext.setFragmentId).toHaveBeenCalledWith(7);
     expect(modelContext.setMarqueeId).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
     expect(alertService.error).toHaveBeenCalledWith('Fragment 7 has no authoritative source page');
@@ -284,45 +290,51 @@ describe('DayviewComponent', () => {
       imageId: 101,
       marqueeId: null
     };
-    modelContext.getLivePage$.and.returnValue(of({ diaryId: 12 } as any));
+    modelContext.getLivePage$.mockReturnValue(of({ diaryId: 12 } as any));
 
     component.goToFragment(imageFragment);
 
-    expect(modelContext.setFragmentId).toHaveBeenCalledOnceWith(84);
+    expect(modelContext.setFragmentId).toHaveBeenCalledTimes(1);
+
+    expect(modelContext.setFragmentId).toHaveBeenCalledWith(84);
     expect(modelContext.setMarqueeId).not.toHaveBeenCalled();
-    expect(modelContext.getLivePage$).toHaveBeenCalledOnceWith(99);
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/diary', 12, 99, 84]);
+    expect(modelContext.getLivePage$).toHaveBeenCalledExactlyOnceWith(99);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 12, 99, 84]);
   });
 
   it('navigates a page-owned fragment even when it has no marquee', () => {
     const withoutMarquee = { ...fragment(7, 1), marqueeId: null } as Fragment;
-    modelContext.getLivePage$.and.returnValue(of({ diaryId: 5 } as any));
+    modelContext.getLivePage$.mockReturnValue(of({ diaryId: 5 } as any));
 
     component.goToFragment(withoutMarquee);
 
-    expect(modelContext.getLivePage$).toHaveBeenCalledOnceWith(77);
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/diary', 5, 77, 7]);
+    expect(modelContext.getLivePage$).toHaveBeenCalledTimes(1);
+
+    expect(modelContext.getLivePage$).toHaveBeenCalledWith(77);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 5, 77, 7]);
   });
 
   it('locks the fragment and sends a cloned temporary sequence when moving bottom to top', async () => {
     const fragments = [fragment(1, 1), fragment(2, 2), fragment(3, 3)];
     component.dataSource.data = fragments;
-    fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
-    rpcService.updateFragment$.and.returnValue(of(3));
+    fragmentLockService.lockFragmentForEdit.mockResolvedValue(true);
+    rpcService.updateFragment$.mockReturnValue(of(3));
 
     await component.drop(dropEvent(2, 0));
 
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(3);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(3);
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
 
-    const update = rpcService.updateFragment$.calls.mostRecent().args[0];
+    const update = vi.mocked(rpcService.updateFragment$).mock.lastCall![0];
     expect(update).not.toBe(fragments[2]);
     expect(update.sequence).toBe(-999);
     expect(fragments[2].sequence).toBe(3);
     expect(component.dataSource.data.map(item => item.id)).toEqual([3, 1, 2]);
     expect(component.dataSource.data.map(item => item.sequence)).toEqual([1, 2, 3]);
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
-    expect(component.reorderInFlight).toBeFalse();
+    expect(component.reorderInFlight).toBe(false);
   });
 
 
@@ -334,21 +346,21 @@ describe('DayviewComponent', () => {
     };
     const fragments = [fragment(1, 1), fragment(2, 2), imageFragment];
     component.dataSource.data = fragments;
-    fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
-    rpcService.updateFragment$.and.returnValue(of(3));
+    fragmentLockService.lockFragmentForEdit.mockResolvedValue(true);
+    rpcService.updateFragment$.mockReturnValue(of(3));
 
     await component.drop(dropEvent(2, 0));
 
     expect(rpcService.updateFragment$).toHaveBeenCalledTimes(1);
     expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
 
-    const payload = rpcService.updateFragment$.calls.mostRecent().args[0];
+    const payload = vi.mocked(rpcService.updateFragment$).mock.lastCall![0];
     expect(payload.imageId).toBe(101);
     expect(payload.sequence).toBe(-999);
 
     const wireRequest = UpdateFragmentRequest.fromFragment(payload);
-    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(wireRequest, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(wireRequest, 'imageId')).toBe(false);
   });
 
   it('accepts retained normalisation for mixed MARQUEE/IMAGE chronology without changing Image references', async () => {
@@ -367,16 +379,16 @@ describe('DayviewComponent', () => {
     };
 
     fragments$.next([marquee, imageA, imageB]);
-    fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
-    rpcService.updateFragment$.and.returnValue(of(imageB.id));
+    fragmentLockService.lockFragmentForEdit.mockResolvedValue(true);
+    rpcService.updateFragment$.mockReturnValue(of(imageB.id));
 
     await component.drop(dropEvent(2, 0));
 
     const wireRequest = UpdateFragmentRequest.fromFragment(
-      rpcService.updateFragment$.calls.mostRecent().args[0]
+      vi.mocked(rpcService.updateFragment$).mock.lastCall![0]
     );
-    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(wireRequest, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(wireRequest, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(wireRequest, 'imageId')).toBe(false);
 
     const retainedNormalised: Fragment[] = [
       { ...imageB, sequence: 1, version: 9, lock: null },
@@ -396,7 +408,7 @@ describe('DayviewComponent', () => {
   it('keeps the original order when the fragment cannot be locked', async () => {
     const fragments = [fragment(1, 1), fragment(2, 2), fragment(3, 3)];
     component.dataSource.data = fragments;
-    fragmentLockService.lockFragmentForEdit.and.resolveTo(false);
+    fragmentLockService.lockFragmentForEdit.mockResolvedValue(false);
 
     await component.drop(dropEvent(2, 0));
 
@@ -404,27 +416,29 @@ describe('DayviewComponent', () => {
     expect(component.dataSource.data).toEqual(fragments);
     expect(component.dataSource.data.map(item => item.sequence)).toEqual([1, 2, 3]);
     expect(fragmentLockService.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
-    expect(component.reorderInFlight).toBeFalse();
+    expect(component.reorderInFlight).toBe(false);
   });
 
   it('restores the original order and unlocks after an update failure', async () => {
     const fragments = [fragment(1, 1), fragment(2, 2), fragment(3, 3)];
     const error = new RpcError(409, 'fragmentChanged', undefined, [3]);
     component.dataSource.data = fragments;
-    fragmentLockService.lockFragmentForEdit.and.resolveTo(true);
-    fragmentLockService.unlockFragmentAfterFailedEdit.and.resolveTo();
-    rpcService.updateFragment$.and.returnValue(throwError(() => error));
+    fragmentLockService.lockFragmentForEdit.mockResolvedValue(true);
+    fragmentLockService.unlockFragmentAfterFailedEdit.mockResolvedValue(undefined);
+    rpcService.updateFragment$.mockReturnValue(throwError(() => error));
 
     await component.drop(dropEvent(2, 0));
 
-    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(3);
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledWith(3);
     expect(component.dataSource.data).toEqual(fragments);
     expect(component.dataSource.data.map(item => item.sequence)).toEqual([1, 2, 3]);
     expect(alertService.error).toHaveBeenCalledTimes(1);
     // 0088-FEAT: the alert shows the Responder's reason.
-    expect(alertService.error.calls.mostRecent().args[0] as unknown)
+    expect(vi.mocked(alertService.error).mock.lastCall![0] as unknown)
       .toBe('Fragment 3 was changed by someone else. Refresh and try again.');
-    expect(component.reorderInFlight).toBeFalse();
+    expect(component.reorderInFlight).toBe(false);
   });
 
   it('blocks duplicate drops and disables drag handles while a reorder is in flight', async () => {
@@ -435,7 +449,7 @@ describe('DayviewComponent', () => {
     await component.drop(dropEvent(1, 0));
 
     const handles = Array.from(fixture.nativeElement.querySelectorAll('.drag-handle')) as HTMLButtonElement[];
-    expect(handles.every(handle => handle.disabled)).toBeTrue();
+    expect(handles.every(handle => handle.disabled)).toBe(true);
     expect(fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     expect(rpcService.updateFragment$).not.toHaveBeenCalled();
   });

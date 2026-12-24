@@ -22,7 +22,7 @@ describe('FilesListDialog captured additive compatibility', () => {
           });
         }
         const path$ = new BehaviorSubject('/');
-        const close = jasmine.createSpy('close');
+        const close = vi.fn().mockName('close');
         await TestBed.configureTestingModule({
           imports: [FilesListDialogComponent],
           providers: [
@@ -56,7 +56,7 @@ describe('FilesListDialog captured additive compatibility', () => {
           expect(images[0].querySelector('.catalogue-image-id')).toBeNull();
         }
         images[0].click();
-        expect(close).toHaveBeenCalledOnceWith({ url: expectedUrl, name: 'dated.jpg' });
+        expect(close).toHaveBeenCalledExactlyOnceWith({ url: expectedUrl, name: 'dated.jpg' });
         fixture.componentInstance.viewMode = 'medium';
         fixture.detectChanges();
         expect(element.querySelector<HTMLImageElement>('a.file-card img')!.src).toBe(expectedUrl);
@@ -88,7 +88,7 @@ describe('FilesListDialog captured additive compatibility', () => {
     catalogued.imageId = 3;
     catalogued.image = { id: 3, originalFilename: 'dated.jpg' };
     const path$ = new BehaviorSubject('/');
-    const close = jasmine.createSpy('close');
+    const close = vi.fn().mockName('close');
     await TestBed.configureTestingModule({
       imports: [FilesListDialogComponent],
       providers: [
@@ -113,15 +113,15 @@ describe('FilesListDialog captured additive compatibility', () => {
       const cards = Array.from(element.querySelectorAll<HTMLAnchorElement>('a.file-card'));
       const imageCard = cards.find(card => card.textContent?.includes('dated.jpg'))!;
       const unregisteredCard = cards.find(card => card.textContent?.includes('plain.png'))!;
-      expect(imageCard.textContent).withContext(viewMode).toContain('Image ID: 3');
-      expect(imageCard.title).withContext(viewMode).toContain('Image ID: 3');
-      expect(imageCard.getAttribute('aria-label')).withContext(viewMode).toContain('Image ID 3');
-      expect(unregisteredCard.textContent).withContext(viewMode).not.toContain('Image ID:');
+      expect(imageCard.textContent, viewMode).toContain('Image ID: 3');
+      expect(imageCard.title, viewMode).toContain('Image ID: 3');
+      expect(imageCard.getAttribute('aria-label'), viewMode).toContain('Image ID 3');
+      expect(unregisteredCard.textContent, viewMode).not.toContain('Image ID:');
     }
     const selected = Array.from(element.querySelectorAll<HTMLAnchorElement>('a.file-card'))
       .find(card => card.textContent?.includes('dated.jpg'))!;
     selected.click();
-    expect(close).toHaveBeenCalledOnceWith({ url: 'http://localhost:8081/files/dated.jpg', name: 'dated.jpg' });
+    expect(close).toHaveBeenCalledExactlyOnceWith({ url: 'http://localhost:8081/files/dated.jpg', name: 'dated.jpg' });
     fixture.destroy();
   });
 
@@ -132,7 +132,7 @@ describe('FilesListDialog captured additive compatibility', () => {
       imports: [FilesListDialogComponent],
       providers: [
         { provide: DIALOG_DATA, useValue: { path$: new BehaviorSubject('/'), select: false } },
-        { provide: DialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: DialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: ConfigService, useValue: { getConfig: () => Promise.resolve({ baseUrl: 'http://localhost:8081' }) } },
         { provide: RpcService, useValue: { listFiles$: () => of(reply) } },
         { provide: MatIconRegistry, useValue: {
@@ -150,10 +150,10 @@ describe('FilesListDialog captured additive compatibility', () => {
       fixture.componentInstance.viewMode = viewMode;
       fixture.detectChanges();
       const images = Array.from(element.querySelectorAll<HTMLImageElement>('img.thumb-img'));
-      expect(images.length).withContext(viewMode).toBeGreaterThan(0);
+      expect(images.length, viewMode).toBeGreaterThan(0);
       for (const image of images) {
-        expect(image.getAttribute('loading')).withContext(viewMode).toBe('lazy');
-        expect(image.getAttribute('decoding')).withContext(viewMode).toBe('async');
+        expect(image.getAttribute('loading'), viewMode).toBe('lazy');
+        expect(image.getAttribute('decoding'), viewMode).toBe('async');
       }
     }
     fixture.destroy();
@@ -170,7 +170,7 @@ describe('FilesListDialog captured additive compatibility', () => {
       originalFilename: 'dated.jpg', width: 16, height: 12, checksum: 'ab'.repeat(32), caption: '', altText: ''
     };
     const path$ = new BehaviorSubject('/');
-    const close = jasmine.createSpy('close');
+    const close = vi.fn().mockName('close');
     await TestBed.configureTestingModule({
       imports: [FilesListDialogComponent],
       providers: [
@@ -205,7 +205,7 @@ describe('FilesListDialog captured additive compatibility', () => {
     expect(plainCard.getAttribute('aria-disabled')).toBe('true');
     expect(plainCard.getAttribute('aria-label')).toContain('not registered in the Image catalogue');
     expect(plainCard.getAttribute('tabindex')).toBe('-1');
-    expect(plainCard.hasAttribute('href')).toBeFalse();
+    expect(plainCard.hasAttribute('href')).toBe(false);
     expect(plainCard.classList).toContain('selection-disabled');
     expect(plainCard.title).toContain('not registered in the Image catalogue');
 
@@ -215,8 +215,7 @@ describe('FilesListDialog captured additive compatibility', () => {
       fixture.detectChanges();
       const modeCard = Array.from(element.querySelectorAll<HTMLAnchorElement>('a.file-card'))
         .find(card => card.textContent?.includes('dated.jpg'))!;
-      expect(modeCard.querySelector('.catalogue-image-id')?.textContent?.trim())
-        .withContext(`Image ID in ${mode} mode`).toBe('Image ID: 101');
+      expect(modeCard.querySelector('.catalogue-image-id')?.textContent?.trim(), `Image ID in ${mode} mode`).toBe('Image ID: 101');
       expect(modeCard.querySelector('.file-sub')?.textContent).not.toContain('2020 Jan 02');
     }
     fixture.componentInstance.viewMode = 'details';
@@ -227,7 +226,7 @@ describe('FilesListDialog captured additive compatibility', () => {
     restoredPlainCard.click();
     expect(close).not.toHaveBeenCalled();
     restoredDatedCard.click();
-    expect(close).toHaveBeenCalledOnceWith({
+    expect(close).toHaveBeenCalledExactlyOnceWith({
       url: `${baseUrl}/files/dated.jpg`,
       name: 'dated.jpg',
       imageId: 101,
@@ -235,9 +234,9 @@ describe('FilesListDialog captured additive compatibility', () => {
       relativePath: 'dated.jpg'
     });
 
-    close.calls.reset();
+    close.mockClear();
     restoredDatedCard.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    expect(close).toHaveBeenCalledOnceWith({
+    expect(close).toHaveBeenCalledExactlyOnceWith({
       url: `${baseUrl}/files/dated.jpg`,
       name: 'dated.jpg',
       imageId: 101,

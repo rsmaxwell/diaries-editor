@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -11,8 +12,8 @@ import { RpcError, RpcService } from '../mqtt/rpc.service';
 describe('Files dialog image context menu', () => {
   let fixture: ComponentFixture<FilesListDialogComponent>;
   let overlay: HTMLElement;
-  let close: jasmine.Spy;
-  let rpc: { listFiles$: jasmine.Spy; deleteImage$: jasmine.Spy };
+  let close: Mock;
+  let rpc: { listFiles$: Mock; deleteImage$: Mock; };
   const entries = [
     { name: 'folder.jpg', dir: true },
     { name: 'photo.JPG', dir: false },
@@ -21,10 +22,10 @@ describe('Files dialog image context menu', () => {
   ].map(file => ({ ...file, size: 1, mtime: 0, dateTaken: 0, url: 'data:,' }));
 
   beforeEach(async () => {
-    close = jasmine.createSpy('close');
+    close = vi.fn().mockName('close');
     rpc = {
-      listFiles$: jasmine.createSpy('listFiles$').and.returnValue(scheduled([{ subdir: 'Diary with spaces/images', items: entries }], asapScheduler)),
-      deleteImage$: jasmine.createSpy('deleteImage$')
+      listFiles$: vi.fn().mockName('listFiles$').mockReturnValue(scheduled([{ subdir: 'Diary with spaces/images', items: entries }], asapScheduler)),
+      deleteImage$: vi.fn().mockName('deleteImage$')
     };
     await TestBed.configureTestingModule({
       imports: [FilesListDialogComponent],
@@ -60,7 +61,7 @@ describe('Files dialog image context menu', () => {
     it(`offers Delete image in ${mode} without selecting or deleting`, () => {
       fixture.componentInstance.setView(mode);
       fixture.detectChanges();
-      expect(open().defaultPrevented).toBeTrue();
+      expect(open().defaultPrevented).toBe(true);
       expect(overlay.querySelector('[role="menuitem"]')?.textContent).toContain('Delete image');
       expect(close).not.toHaveBeenCalled();
       expect(rpc.deleteImage$).not.toHaveBeenCalled();
@@ -68,25 +69,25 @@ describe('Files dialog image context menu', () => {
   }
 
   it('leaves directories and non-images with their native context menu', () => {
-    expect(open('button.dir:not(.parent)').defaultPrevented).toBeFalse();
+    expect(open('button.dir:not(.parent)').defaultPrevented).toBe(false);
     expect(overlay.querySelector('[role="menu"]')).toBeNull();
-    expect(open('a.file-card:last-of-type').defaultPrevented).toBeFalse();
+    expect(open('a.file-card:last-of-type').defaultPrevented).toBe(false);
     expect(overlay.querySelector('[role="menu"]')).toBeNull();
   });
 
   it('emits the current file and raw directory once when the action is chosen', () => {
-    const requested = jasmine.createSpy('requested');
+    const requested = vi.fn().mockName('requested');
     fixture.componentInstance.deleteImageRequested.subscribe(requested);
     open();
     (overlay.querySelector('[role="menuitem"]') as HTMLElement).click();
-    expect(requested).toHaveBeenCalledOnceWith({ name: 'photo.JPG', subdir: 'Diary with spaces/images' });
+    expect(requested).toHaveBeenCalledExactlyOnceWith({ name: 'photo.JPG', subdir: 'Diary with spaces/images' });
     expect(close).not.toHaveBeenCalled();
     expect(rpc.deleteImage$).not.toHaveBeenCalled();
     expect(overlay.querySelector('[role="menu"]')).toBeNull();
   });
 
   it('dismisses with Escape without requesting deletion', () => {
-    const requested = jasmine.createSpy('requested');
+    const requested = vi.fn().mockName('requested');
     fixture.componentInstance.deleteImageRequested.subscribe(requested);
     open();
     overlay.querySelector('[role="menuitem"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
@@ -96,13 +97,13 @@ describe('Files dialog image context menu', () => {
   });
 
   it('normalizes the root request and guards ineligible items', () => {
-    const requested = jasmine.createSpy('requested');
+    const requested = vi.fn().mockName('requested');
     fixture.componentInstance.deleteImageRequested.subscribe(requested);
     fixture.componentInstance.subdirPath = '/';
     fixture.componentInstance.requestImageDeletion(entries[0]);
     fixture.componentInstance.requestImageDeletion(entries[3]);
     fixture.componentInstance.requestImageDeletion(entries[2]);
-    expect(requested).toHaveBeenCalledOnceWith({ name: 'second.png', subdir: '' });
+    expect(requested).toHaveBeenCalledExactlyOnceWith({ name: 'second.png', subdir: '' });
   });
 
   function chooseDelete(): void {
@@ -123,7 +124,7 @@ describe('Files dialog image context menu', () => {
     answer('Cancel');
     expect(rpc.deleteImage$).not.toHaveBeenCalled();
     expect(rpc.listFiles$).toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.confirmingDeletion).toBeFalse();
+    expect(fixture.componentInstance.confirmingDeletion).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
 
@@ -132,7 +133,7 @@ describe('Files dialog image context menu', () => {
     overlay.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
     fixture.detectChanges();
     expect(rpc.deleteImage$).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.confirmingDeletion).toBeFalse();
+    expect(fixture.componentInstance.confirmingDeletion).toBe(false);
   });
 
   it('closes an outstanding confirmation when the Files dialog is destroyed', () => {
@@ -144,32 +145,32 @@ describe('Files dialog image context menu', () => {
 
   it('confirms once, blocks duplicate requests, and refreshes the same directory after success', async () => {
     const operation = new Subject<any>();
-    rpc.deleteImage$.and.returnValue(operation);
+    rpc.deleteImage$.mockReturnValue(operation);
     chooseDelete();
     fixture.componentInstance.requestImageDeletion(entries[2]);
     expect(overlay.querySelectorAll('[role="dialog"]').length).toBe(1);
     answer('Delete image');
-    expect(rpc.deleteImage$).toHaveBeenCalledOnceWith('photo.JPG', 'Diary with spaces/images');
-    expect(fixture.componentInstance.deleting).toBeTrue();
+    expect(rpc.deleteImage$).toHaveBeenCalledExactlyOnceWith('photo.JPG', 'Diary with spaces/images');
+    expect(fixture.componentInstance.deleting).toBe(true);
     fixture.componentInstance.requestImageDeletion(entries[2]);
     fixture.componentInstance.close();
     expect(close).not.toHaveBeenCalled();
     expect(rpc.deleteImage$).toHaveBeenCalledTimes(1);
-    rpc.listFiles$.and.returnValue(scheduled([{ subdir: 'Diary with spaces/images', items: entries.filter(e => e.name !== 'photo.JPG') }], asapScheduler));
+    rpc.listFiles$.mockReturnValue(scheduled([{ subdir: 'Diary with spaces/images', items: entries.filter(e => e.name !== 'photo.JPG') }], asapScheduler));
     operation.next({ id: 85, relativePath: 'Diary with spaces/images/photo.JPG', deleted: true });
     operation.complete();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(rpc.listFiles$).toHaveBeenCalledTimes(2);
-    expect(rpc.listFiles$.calls.mostRecent().args).toEqual(['/Diary with spaces/images']);
+    expect(vi.mocked(rpc.listFiles$).mock.lastCall).toEqual(['/Diary with spaces/images']);
     expect(fixture.nativeElement.textContent).not.toContain('photo.JPG');
-    expect(fixture.componentInstance.deleting).toBeFalse();
+    expect(fixture.componentInstance.deleting).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
 
   it('explains a 409 referenced-Image conflict without exposing server internals', () => {
     const operation = new Subject<any>();
-    rpc.deleteImage$.and.returnValue(operation);
+    rpc.deleteImage$.mockReturnValue(operation);
     chooseDelete();
     answer('Delete image');
     operation.error(new RpcError(409, 'imageReferenced', undefined, ['diary/images/image.png']));
@@ -182,7 +183,7 @@ describe('Files dialog image context menu', () => {
 
   it('keeps the distinct missing-file 409 explanation', () => {
     const operation = new Subject<any>();
-    rpc.deleteImage$.and.returnValue(operation);
+    rpc.deleteImage$.mockReturnValue(operation);
     chooseDelete();
     answer('Delete image');
     operation.error(new RpcError(409, 'imageFileMissing', undefined, ['diary/images/image.png']));
@@ -194,14 +195,14 @@ describe('Files dialog image context menu', () => {
   for (const status of [400, 401, 404, 409, 500, undefined]) {
     it(`keeps the dialog usable after deletion error ${status}`, () => {
       const operation = new Subject<any>();
-      rpc.deleteImage$.and.returnValue(operation);
+      rpc.deleteImage$.mockReturnValue(operation);
       chooseDelete();
       answer('Delete image');
       operation.error({ status, message: 'private server path' });
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
       expect(fixture.nativeElement.textContent).not.toContain('private server path');
-      expect(fixture.componentInstance.deleting).toBeFalse();
+      expect(fixture.componentInstance.deleting).toBe(false);
       expect(rpc.deleteImage$).toHaveBeenCalledTimes(1);
       expect(rpc.listFiles$).toHaveBeenCalledTimes(1);
       expect(close).not.toHaveBeenCalled();

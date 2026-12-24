@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { MatMenuHarness } from '@angular/material/menu/testing';
@@ -12,18 +13,22 @@ import { MenuDiscComponent } from './menu-disc.component';
 describe('MenuDiscComponent (0085)', () => {
   let fixture: ComponentFixture<MenuDiscComponent>;
   const access = { isAdmin: false };
-  let router: jasmine.SpyObj<Router>;
-  let dialog: jasmine.SpyObj<Dialog>;
+  let router: MockedObject<Router>;
+  let dialog: MockedObject<Dialog>;
 
   beforeEach(async () => {
     access.isAdmin = false;
-    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
-    router.navigate.and.resolveTo(true);
-    dialog = jasmine.createSpyObj<Dialog>('Dialog', ['open']);
+    router = {
+      navigate: vi.fn().mockName('Router.navigate')
+    } as unknown as MockedObject<Router>;
+    router.navigate.mockResolvedValue(true);
+    dialog = {
+      open: vi.fn().mockName('Dialog.open')
+    } as unknown as MockedObject<Dialog>;
     await TestBed.configureTestingModule({
       imports: [MenuDiscComponent],
       providers: [provideNoopAnimations(),
-        { provide: SignOutActionService, useValue: { requestSignOut: jasmine.createSpy('requestSignOut').and.resolveTo(true) } },
+        { provide: SignOutActionService, useValue: { requestSignOut: vi.fn().mockName('requestSignOut').mockResolvedValue(true) } },
         { provide: AccessTokenService, useValue: access },
         { provide: Router, useValue: router },
         { provide: Dialog, useValue: dialog }]
@@ -54,7 +59,7 @@ describe('MenuDiscComponent (0085)', () => {
   });
 
   it('lists the page entries first and runs them', async () => {
-    const action = jasmine.createSpy('action');
+    const action = vi.fn().mockName('action');
     fixture.componentRef.setInput('items', [{ label: 'Files', icon: 'folder', action }]);
     const menu = await openMenu();
     expect((await texts(menu))[0]).toContain('Files');
@@ -71,6 +76,6 @@ describe('MenuDiscComponent (0085)', () => {
     menu = await openMenu();
     expect((await texts(menu)).join('|')).toContain('Users');
     await menu.clickItem({ text: /About/ });
-    expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual({ diaryName: 'diary-1830', pageName: 'img2839.jpg' });
+    expect(vi.mocked(dialog.open).mock.lastCall![1]?.data).toEqual({ diaryName: 'diary-1830', pageName: 'img2839.jpg' });
   });
 });

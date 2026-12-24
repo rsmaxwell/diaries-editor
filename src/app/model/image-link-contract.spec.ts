@@ -20,9 +20,9 @@ describe('0051 IMAGE link and optional marquee contract', () => {
     const set = JSON.parse(JSON.stringify(new UpdateImageLinkRequest(fragment as any, { set: 'https://example.test/a?x=1&y=2#p' })));
     const clear = JSON.parse(JSON.stringify(new UpdateImageLinkRequest(fragment as any, { clear: true })));
     expect(set.imageLinkUrl).toBe('https://example.test/a?x=1&y=2#p');
-    expect(Object.hasOwn(set, 'clearImageLinkUrl')).toBeFalse();
-    expect(clear.clearImageLinkUrl).toBeTrue();
-    expect(Object.hasOwn(clear, 'imageLinkUrl')).toBeFalse();
+    expect(Object.hasOwn(set, 'clearImageLinkUrl')).toBe(false);
+    expect(clear.clearImageLinkUrl).toBe(true);
+    expect(Object.hasOwn(clear, 'imageLinkUrl')).toBe(false);
   });
 
   it('rejects unsafe or malformed untrusted destinations, preserving complete safe strings', () => {
@@ -36,6 +36,6 @@ describe('0051 IMAGE link and optional marquee contract', () => {
   it('allows an optional link in creation without adding nullable fields by default', () => {
     const created = AddFragmentRequest.withoutMarquee(22, 2026, 11, 20, 1, '', 101, 'https://example.test/');
     expect(created.imageLinkUrl).toBe('https://example.test/');
-    expect(Object.hasOwn(AddFragmentRequest.withoutMarquee(22, 2026, 11, 20, 1, ''), 'imageLinkUrl')).toBeFalse();
+    expect(Object.hasOwn(AddFragmentRequest.withoutMarquee(22, 2026, 11, 20, 1, ''), 'imageLinkUrl')).toBe(false);
   });
 });

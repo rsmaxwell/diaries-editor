@@ -9,15 +9,15 @@ describe('SigninComponent', () => {
       { userId: null, username: null, knownAs: null } as any,
       {} as any,
       {} as any,
-      { clear: jasmine.createSpy('clear') } as any
+      { clear: vi.fn().mockName('clear') } as any
     );
   }
 
   it('requires both sign-in fields', () => {
     const component = createComponent();
 
-    expect(component.form.valid).toBeFalse();
+    expect(component.form.valid).toBe(false);
     component.form.setValue({ username: 'reader', password: 'secret' });
-    expect(component.form.valid).toBeTrue();
+    expect(component.form.valid).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -13,27 +14,28 @@ import { DiariesComponent } from './diaries.component';
 describe('DiariesComponent', () => {
   let component: DiariesComponent;
   let fixture: ComponentFixture<DiariesComponent>;
-  let router: jasmine.SpyObj<Router>;
-  let rpcService: jasmine.SpyObj<RpcService>;
+  let router: MockedObject<Router>;
+  let rpcService: MockedObject<RpcService>;
   const diaries$ = new BehaviorSubject<Diary[]>([]);
 
   beforeEach(async () => {
-    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
-    rpcService = jasmine.createSpyObj<RpcService>('RpcService', [
-      'updateDiary$',
-      'normaliseDiaries$',
-      'getResponderVersion$'
-    ]);
-    rpcService.updateDiary$.and.returnValue(of(1));
-    rpcService.normaliseDiaries$.and.returnValue(of(1));
-    rpcService.getResponderVersion$.and.returnValue(of({
+    router = {
+      navigate: vi.fn().mockName('Router.navigate')
+    } as unknown as MockedObject<Router>;
+    rpcService = {
+      updateDiary$: vi.fn().mockName('RpcService.updateDiary$'), normaliseDiaries$: vi.fn().mockName('RpcService.normaliseDiaries$'),
+      getResponderVersion$: vi.fn().mockName('RpcService.getResponderVersion$')
+    } as unknown as MockedObject<RpcService>;
+    rpcService.updateDiary$.mockReturnValue(of(1));
+    rpcService.normaliseDiaries$.mockReturnValue(of(1));
+    rpcService.getResponderVersion$.mockReturnValue(of({
       name: 'responder', version: 'responder-test', buildID: 'test', builddate: '',
       gitCommit: '', gitBranch: '', gitURL: ''
     }));
 
     const modelContext = {
       getDiaries$: () => diaries$,
-      cleanupTopicTree: jasmine.createSpy('cleanupTopicTree')
+      cleanupTopicTree: vi.fn().mockName('cleanupTopicTree')
     };
 
     await TestBed.configureTestingModule({
@@ -42,7 +44,7 @@ describe('DiariesComponent', () => {
         { provide: Router, useValue: router },
         { provide: RpcService, useValue: rpcService },
         { provide: ModelContext, useValue: modelContext },
-        { provide: AlertService, useValue: { error: jasmine.createSpy('error'), getAlerts: () => of([]) } },
+        { provide: AlertService, useValue: { error: vi.fn().mockName('error'), getAlerts: () => of([]) } },
         { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } }
       ]
     }).compileComponents();
@@ -79,7 +81,7 @@ describe('DiariesComponent', () => {
     expect(handle.closest('.reader-link')).toBeNull();
 
     link.click();
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/diary/7']);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary/7']);
   });
 
   it('preserves diary resequencing without triggering navigation', () => {
@@ -94,7 +96,7 @@ describe('DiariesComponent', () => {
     component.drop(dropEvent(2, 0));
 
     expect(component.dataSource.data.map(diary => diary.id)).toEqual([3, 1, 2]);
-    expect(rpcService.updateDiary$).toHaveBeenCalledOnceWith(diaries[2]);
+    expect(rpcService.updateDiary$).toHaveBeenCalledExactlyOnceWith(diaries[2]);
     expect(diaries[2].sequence).toBe(0);
     expect(rpcService.normaliseDiaries$).toHaveBeenCalledTimes(1);
     expect(router.navigate).not.toHaveBeenCalled();

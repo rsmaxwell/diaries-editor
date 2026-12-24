@@ -14,7 +14,7 @@ describe('FragmentComponent responsive layout', () => {
   function createComponent(): FragmentComponent {
     return new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: jasmine.createSpy('navigate') } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
       {} as any,
       {} as any,
       {} as any,
@@ -42,7 +42,7 @@ describe('FragmentComponent responsive layout', () => {
     expect(config.root.content.map((c: any) => c.title)).toEqual(['Source', 'Entry', 'Day']);
     expect(config.root.activeItemIndex).toBe(0);
     expect(config.dimensions.headerHeight).toBe(44);
-    expect(config.settings.reorderEnabled).toBeFalse();
+    expect(config.settings.reorderEnabled).toBe(false);
   });
 });
 
@@ -67,8 +67,8 @@ class PanelStubComponent implements OnDestroy {
 
 describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
   let host: HTMLDivElement;
-  let query: { matches: boolean; listeners: Array<() => void> };
-  let heightQuery: { matches: boolean; listeners: Array<() => void> };
+  let query: { matches: boolean; listeners: Array<() => void> ; };
+  let heightQuery: { matches: boolean; listeners: Array<() => void> ; };
   let component: FragmentComponent;
 
   const kindOf = (type: unknown): string =>
@@ -92,7 +92,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
 
     query = { matches: false, listeners: [] };
     heightQuery = { matches: false, listeners: [] };
-    const fake = (q: { matches: boolean; listeners: Array<() => void> }, media: string) => ({
+    const fake = (q: { matches: boolean; listeners: Array<() => void> ; }, media: string) => ({
       get matches() { return q.matches; },
       media,
       addEventListener: (_: string, listener: () => void) => q.listeners.push(listener),
@@ -100,12 +100,12 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
         q.listeners = q.listeners.filter(l => l !== listener);
       }
     } as unknown as MediaQueryList);
-    spyOn(window, 'matchMedia').and.callFake((media: string) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation((media: string) =>
       media.includes('max-height') ? fake(heightQuery, media) : fake(query, media));
 
     component = new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: jasmine.createSpy('navigate') } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
       TestBed.inject(ApplicationRef),
       TestBed.inject(EnvironmentInjector),
       {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
@@ -113,7 +113,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     component.layoutContainer = new ElementRef(host);
 
     const bind = (component as any).bindComponent.bind(component);
-    spyOn(component as any, 'bindComponent').and.callFake((container: any, type: unknown) => {
+    vi.spyOn(component as any, 'bindComponent').mockImplementation((container: any, type: unknown) => {
       const before = PanelStubComponent.created.length;
       bind(container, PanelStubComponent);
       if (PanelStubComponent.created.length > before) {
@@ -146,11 +146,11 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
 
     cross(true);
 
-    expect(PanelStubComponent.created.length).withContext('no panel re-created').toBe(3);
-    expect(PanelStubComponent.created.some(p => p.destroyed)).withContext('no panel destroyed').toBeFalse();
+    expect(PanelStubComponent.created.length, 'no panel re-created').toBe(3);
+    expect(PanelStubComponent.created.some(p => p.destroyed), 'no panel destroyed').toBe(false);
     expect(live('TextPanel')).toEqual([wideText]);
     expect(wideText.draft).toBe('<p>unsaved</p>');
-    expect(host.querySelectorAll('app-panel-stub').length).withContext('all panels hosted in the narrow arrangement').toBe(3);
+    expect(host.querySelectorAll('app-panel-stub').length, 'all panels hosted in the narrow arrangement').toBe(3);
 
     cross(false);
 
@@ -181,13 +181,13 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     swipe(-120);
     expect(activePanel()).toBe('Dayview');
     swipe(-120);
-    expect(activePanel()).withContext('no wrap past the last panel').toBe('Dayview');
+    expect(activePanel(), 'no wrap past the last panel').toBe('Dayview');
     swipe(120);
     expect(activePanel()).toBe('TextPanel');
     swipe(-20);
-    expect(activePanel()).withContext('short movement is a tap').toBe('TextPanel');
+    expect(activePanel(), 'short movement is a tap').toBe('TextPanel');
     swipe(-80, 120);
-    expect(activePanel()).withContext('mostly vertical movement is ignored').toBe('TextPanel');
+    expect(activePanel(), 'mostly vertical movement is ignored').toBe('TextPanel');
   });
 
   function shorten(short: boolean): void {
@@ -211,8 +211,8 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
       const header = host.querySelector('.lm_header') as HTMLElement | null;
       return !!header && header.style.display !== 'none';
     };
-    expect(tabBarShown()).withContext('no tab bar').toBeFalse();
-    expect(PanelStubComponent.created.length).withContext('same panels re-hosted').toBe(3);
+    expect(tabBarShown(), 'no tab bar').toBe(false);
+    expect(PanelStubComponent.created.length, 'same panels re-hosted').toBe(3);
     expect(activePanel()).toBe('ImageViewer');
 
     const visibleStub = () => Array.from(host.querySelectorAll('app-panel-stub p'))
@@ -224,11 +224,11 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     visibleStub().appendChild(svg);
     swipeOn(svg, -120);
-    expect(activePanel()).withContext('a swipe on the image is not a panel change').toBe('TextPanel');
+    expect(activePanel(), 'a swipe on the image is not a panel change').toBe('TextPanel');
 
     shorten(false);
     expect(component.layoutMode).toBe('narrow');
-    expect(tabBarShown()).withContext('tab bar back').toBeTrue();
+    expect(tabBarShown(), 'tab bar back').toBe(true);
     expect(activePanel()).toBe('TextPanel');
   });
 
@@ -243,28 +243,28 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     };
 
     touch(stubBody(), -120);
-    expect(activePanel()).withContext('swipe on the panel body').toBe('TextPanel');
+    expect(activePanel(), 'swipe on the panel body').toBe('TextPanel');
 
     // A scrolling panel (the Day reader) must not hand a sideways swipe to the browser: the
     // container is marked as the pager, which the component styles turn into touch-action: pan-y
     // on everything in the panels. (The component is built without its styles here, so the
     // class is checked, not the computed style.)
-    expect(host.classList.contains('in-pager')).withContext('pager class').toBeTrue();
-    expect(host.classList.contains('is-compact')).toBeFalse();
+    expect(host.classList.contains('in-pager'), 'pager class').toBe(true);
+    expect(host.classList.contains('is-compact')).toBe(false);
 
     const button = document.createElement('button');
     stubBody().appendChild(button);
     touch(button, -120);
-    expect(activePanel()).withContext('a drag that starts on a button is not a swipe').toBe('TextPanel');
+    expect(activePanel(), 'a drag that starts on a button is not a swipe').toBe('TextPanel');
 
     const text = document.createElement('div');
     text.className = 'ql-editor';
     stubBody().appendChild(text);
     touch(text, -120);
-    expect(activePanel()).withContext('a finger may swipe across the text').toBe('Dayview');
+    expect(activePanel(), 'a finger may swipe across the text').toBe('Dayview');
     text.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 100, pointerId: 1, pointerType: 'mouse' }));
     text.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 420, clientY: 100, pointerId: 1, pointerType: 'mouse' }));
-    expect(activePanel()).withContext('a mouse drag on text selects; it is not a swipe').toBe('Dayview');
+    expect(activePanel(), 'a mouse drag on text selects; it is not a swipe').toBe('Dayview');
   });
 
   it('changes panel with a swipe on the source image only while it is at Fit page (0085)', () => {
@@ -276,17 +276,17 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     (host.querySelector('app-panel-stub p') as HTMLElement).appendChild(viewer);
 
     swipeOn(svg, -120);
-    expect(activePanel()).withContext('zoomed or panned image: a drag pans').toBe('ImageViewer');
+    expect(activePanel(), 'zoomed or panned image: a drag pans').toBe('ImageViewer');
 
     viewer.setAttribute('data-at-fit', 'true');
     swipeOn(svg, -120);
-    expect(activePanel()).withContext('image at Fit page: a swipe changes panel').toBe('TextPanel');
+    expect(activePanel(), 'image at Fit page: a swipe changes panel').toBe('TextPanel');
   });
 
   it('uses no tab bar in the compact layout configuration (0085)', () => {
     const config = (component as any).createLayoutConfig(true, true);
     expect(config.root.type).toBe('stack');
-    expect(config.settings.hasHeaders).toBeFalse();
+    expect(config.settings.hasHeaders).toBe(false);
     expect(config.dimensions.headerHeight).toBe(0);
   });
 
@@ -310,7 +310,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     destroyed = true;
 
     expect(PanelStubComponent.created.length).toBe(3);
-    expect(PanelStubComponent.created.every(p => p.destroyed)).toBeTrue();
+    expect(PanelStubComponent.created.every(p => p.destroyed)).toBe(true);
   });
 
   it('keeps the panels when a change event does not cross the breakpoint', () => {
@@ -319,7 +319,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
 
     cross(false);
 
-    expect(text.destroyed).toBeFalse();
+    expect(text.destroyed).toBe(false);
     expect(PanelStubComponent.created.length).toBe(3);
   });
 });
@@ -328,7 +328,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
   it('performs each command sent from the panels', async () => {
     const component = new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: jasmine.createSpy('navigate') } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
       {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
     );
     const methods = [
@@ -336,7 +336,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
       'onEditMarqueeClick', 'onDeleteMarqueeClick', 'onSelectImageForFragmentClick',
       'onClearImageForFragmentClick', 'onSetImageLinkClick', 'onClearImageLinkClick', 'onShowOnSourcePageClick'
     ];
-    const spies = Object.fromEntries(methods.map(m => [m, spyOn(component as any, m).and.resolveTo()]));
+    const spies = Object.fromEntries(methods.map(m => [m, vi.spyOn(component as any, m).mockResolvedValue(undefined)]));
     const run = (command: any) => (component as any).runCommand(command);
 
     await run({ kind: 'add' });
@@ -351,7 +351,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
     await run({ kind: 'clearImageLink' });
     await run({ kind: 'showOnSourcePage' });
 
-    for (const m of methods) expect(spies[m]).withContext(m).toHaveBeenCalledTimes(1);
+    for (const m of methods) expect(spies[m], m).toHaveBeenCalledTimes(1);
     expect(spies['onSetImageLinkClick']).toHaveBeenCalledWith('https://example.test/');
   });
 });
@@ -360,9 +360,9 @@ describe('FragmentComponent previous/next fragment and page (0085)', () => {
   it('asks the Responder for the neighbouring fragments and goes to them, on their own page and diary', () => {
     const selected = new BehaviorSubject<any>({ id: 7, pageId: 3, year: 1830, month: 2, day: 1, sequence: 1 });
     const params = new BehaviorSubject<any>({ get: (k: string) => ({ diaryId: '1', pageId: '3', fragmentId: '7' } as any)[k] ?? null });
-    const router = { navigate: jasmine.createSpy('navigate').and.resolveTo(true) };
+    const router = { navigate: vi.fn().mockName('navigate').mockResolvedValue(true) };
     const rpc = {
-      getAdjacentFragment$: jasmine.createSpy('getAdjacentFragment$').and.callFake((_id: number, direction: string) =>
+      getAdjacentFragment$: vi.fn().mockName('getAdjacentFragment$').mockImplementation((_id: number, direction: string) =>
         of(direction === 'next'
           ? { id: 9, pageId: 4, diaryId: 1, year: 1830, month: 2, day: 2 }
           : null))
@@ -385,8 +385,8 @@ describe('FragmentComponent previous/next fragment and page (0085)', () => {
     expect(rpc.getAdjacentFragment$).toHaveBeenCalledWith(7, 'next');
     expect(component.previousFragment).toBeNull();
     expect(component.nextFragment?.id).toBe(9);
-    expect(component.hasPreviousPage).withContext('first page').toBeFalse();
-    expect(component.hasNextPage).toBeTrue();
+    expect(component.hasPreviousPage, 'first page').toBe(false);
+    expect(component.hasNextPage).toBe(true);
 
     component.onNextFragmentPressed();
     expect(router.navigate).toHaveBeenCalledWith(['/diary', 1, 4, 9]);
@@ -446,27 +446,27 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
       selectedPage$,
       selectedDiary$,
       fragments$,
-      setPageId: jasmine.createSpy('setPageId'),
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      setPageId: vi.fn().mockName('setPageId'),
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
     const dialog = {
-      open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
+      open: vi.fn().mockName('open').mockReturnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      addFragment$: jasmine.createSpy('addFragment$').and.returnValue(of({ ...createdFragment }))
+      addFragment$: vi.fn().mockName('addFragment$').mockReturnValue(of({ ...createdFragment }))
     };
     const alertService = {
-      info: jasmine.createSpy('info'),
-      warning: jasmine.createSpy('warning'),
-      error: jasmine.createSpy('error')
+      info: vi.fn().mockName('info'),
+      warning: vi.fn().mockName('warning'),
+      error: vi.fn().mockName('error')
     };
     const router = {
-      navigate: jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true))
+      navigate: vi.fn().mockName('navigate').mockResolvedValue(true)
     };
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit'),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit')
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit'),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit')
     };
     const imageFragmentActionState = new ImageFragmentActionStateService(modelContext as any);
 
@@ -502,28 +502,28 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
 
   it('creates a fragment without a Marquee after the source Fragment and navigates to the reply', async () => {
     const h = createHarness();
-    h.rpcService.addFragment$.and.returnValue(of({ ...createdFragment, imageId: null }));
+    h.rpcService.addFragment$.mockReturnValue(of({ ...createdFragment, imageId: null }));
     await h.component.onAddFragmentClick();
 
     expect(h.dialog.open).not.toHaveBeenCalled();
     expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
-    const request = h.rpcService.addFragment$.calls.mostRecent().args[0] as AddFragmentRequest;
+    const request = vi.mocked(h.rpcService.addFragment$).mock.lastCall![0] as AddFragmentRequest;
     expect(request).toEqual(AddFragmentRequest.withoutMarquee(22, 1830, 2, 3, 1500, ''));
     expect(JSON.parse(JSON.stringify(request))).toEqual({ pageId: 22, year: 1830, month: 2, day: 3, sequence: 1500, text: '' });
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    expect(h.modelContext.setPageId).toHaveBeenCalledOnceWith(22);
-    expect(h.modelContext.setFragmentId).toHaveBeenCalledOnceWith(84);
-    expect(h.modelContext.setMarqueeId).toHaveBeenCalledOnceWith(null);
-    expect(h.router.navigate).toHaveBeenCalledOnceWith(['/diary', 11, 22, 84]);
+    expect(h.modelContext.setPageId).toHaveBeenCalledExactlyOnceWith(22);
+    expect(h.modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(84);
+    expect(h.modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(null);
+    expect(h.router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 11, 22, 84]);
     expect(h.alertService.info).toHaveBeenCalledWith('Fragment 84 added');
   });
 
   it('suppresses a duplicate Add fragment click while the RPC is in flight', async () => {
     const h = createHarness();
     const reply$ = new Subject<Fragment>();
-    h.rpcService.addFragment$.and.returnValue(reply$.asObservable());
+    h.rpcService.addFragment$.mockReturnValue(reply$.asObservable());
     const first = h.component.onAddFragmentClick();
-    for (let i = 0; i < 4 && !h.rpcService.addFragment$.calls.any(); i++) await Promise.resolve();
+    for (let i = 0; i < 4 && !(vi.mocked(h.rpcService.addFragment$).mock.calls.length > 0); i++) await Promise.resolve();
     await h.component.onAddFragmentClick();
     expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
     reply$.next({ ...createdFragment });
@@ -543,7 +543,7 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
 
   it('distinguishes authentication failure from a disabled authoring gate', async () => {
     const h = createHarness();
-    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(401, 'Unauthorized')));
+    h.rpcService.addFragment$.mockReturnValue(throwError(() => new RpcError(401, 'Unauthorized')));
     await h.component.onAddFragmentClick();
     expect(h.alertService.error).toHaveBeenCalledWith(
       'Your sign-in is no longer valid. Sign in again before adding a fragment.'
@@ -552,7 +552,7 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
 
   it('surfaces a specific authoring-disabled message for responder 403 without retrying', async () => {
     const h = createHarness();
-    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(403, 'Fragment writes disabled')));
+    h.rpcService.addFragment$.mockReturnValue(throwError(() => new RpcError(403, 'Fragment writes disabled')));
     await h.component.onAddFragmentClick();
     expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
     expect(h.alertService.error).toHaveBeenCalledWith('Fragment authoring is disabled in this environment.');
@@ -560,7 +560,7 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
 
   it('does not automatically retry an ambiguous creation failure', async () => {
     const h = createHarness();
-    h.rpcService.addFragment$.and.returnValue(throwError(() => new RpcError(500, 'Synthetic publication failure')));
+    h.rpcService.addFragment$.mockReturnValue(throwError(() => new RpcError(500, 'Synthetic publication failure')));
     await h.component.onAddFragmentClick();
     expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
     expect(h.alertService.error).toHaveBeenCalledWith(
@@ -605,29 +605,29 @@ describe('FragmentComponent Image reference editing workflow', () => {
       selectedPage$,
       selectedDiary$,
       fragments$: new BehaviorSubject<Fragment[]>([{ ...imageFragment }]),
-      getLiveFragment$: jasmine.createSpy('getLiveFragment$').and.callFake(() => liveFragment$.asObservable()),
-      setPageId: jasmine.createSpy('setPageId'),
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      getLiveFragment$: vi.fn().mockName('getLiveFragment$').mockImplementation(() => liveFragment$.asObservable()),
+      setPageId: vi.fn().mockName('setPageId'),
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
     const dialog = {
-      open: jasmine.createSpy('open').and.returnValue({ closed: closed$.asObservable() })
+      open: vi.fn().mockName('open').mockReturnValue({ closed: closed$.asObservable() })
     };
     const rpcService = {
-      addFragment$: jasmine.createSpy('addFragment$'),
-      updateImageReference$: jasmine.createSpy('updateImageReference$').and.returnValue(of(84))
+      addFragment$: vi.fn().mockName('addFragment$'),
+      updateImageReference$: vi.fn().mockName('updateImageReference$').mockReturnValue(of(84))
     };
     const alertService = {
-      info: jasmine.createSpy('info'),
-      warning: jasmine.createSpy('warning'),
-      error: jasmine.createSpy('error')
+      info: vi.fn().mockName('info'),
+      warning: vi.fn().mockName('warning'),
+      error: vi.fn().mockName('error')
     };
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.returnValue(Promise.resolve(true)),
-      unlockFragment: jasmine.createSpy('unlockFragment').and.returnValue(Promise.resolve(true)),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit').and.returnValue(Promise.resolve())
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragment: vi.fn().mockName('unlockFragment').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit').mockResolvedValue(undefined)
     };
-    const router = { navigate: jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true)) };
+    const router = { navigate: vi.fn().mockName('navigate').mockResolvedValue(true) };
     const imageFragmentActionState = new ImageFragmentActionStateService(modelContext as any);
 
     const component = new FragmentComponent(
@@ -660,7 +660,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
   }
 
   async function waitForDialogOpen(h: ReturnType<typeof createEditHarness>): Promise<void> {
-    for (let i = 0; i < 4 && !h.dialog.open.calls.any(); i++) {
+    for (let i = 0; i < 4 && !(vi.mocked(h.dialog.open).mock.calls.length > 0); i++) {
       await Promise.resolve();
     }
     expect(h.dialog.open).toHaveBeenCalledTimes(1);
@@ -671,21 +671,23 @@ describe('FragmentComponent Image reference editing workflow', () => {
     const action = h.component.onSelectImageForFragmentClick();
     await waitForDialogOpen(h);
 
-    const [, options] = h.dialog.open.calls.mostRecent().args;
+    const [, options] = vi.mocked(h.dialog.open).mock.lastCall!;
     expect(options.data.path$.value).toBe('/diary-1830/images');
     expect(options.data.selectionMode).toBe('catalogue-image');
     expect(options.ariaLabel).toContain('Choose a catalogued Image');
     expect(options.autoFocus).toBe('first-tabbable');
-    expect(options.restoreFocus).toBeTrue();
+    expect(options.restoreFocus).toBe(true);
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
 
     h.closed$.next({ url: '/files/new.png', name: 'new.png', imageId: 202 });
     h.closed$.complete();
     await action;
 
-    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    expect(h.modelContext.getLiveFragment$).toHaveBeenCalledOnceWith(84);
-    const [updatedFragment, newImageId] = h.rpcService.updateImageReference$.calls.mostRecent().args;
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(84);
+    expect(h.modelContext.getLiveFragment$).toHaveBeenCalledExactlyOnceWith(84);
+    const [updatedFragment, newImageId] = vi.mocked(h.rpcService.updateImageReference$).mock.lastCall!;
     expect(updatedFragment.version).toBe(8);
     expect(updatedFragment.id).toBe(84);
     expect(newImageId).toBe(202);
@@ -749,7 +751,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
   it('uses failed-edit unlock fallback when responder rejects the Image mutation', async () => {
     const h = createEditHarness();
-    h.rpcService.updateImageReference$.and.returnValue(
+    h.rpcService.updateImageReference$.mockReturnValue(
       throwError(() => new RpcError(400, 'Stale update'))
     );
     const action = h.component.onSelectImageForFragmentClick();
@@ -759,7 +761,9 @@ describe('FragmentComponent Image reference editing workflow', () => {
     h.closed$.complete();
     await action;
 
-    expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(84);
+    expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledTimes(1);
+
+    expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledWith(84);
     expect(h.alertService.error).toHaveBeenCalledWith(
       'The Image reference was not changed because the Fragment or Image state is stale or invalid. Refresh and try again.'
     );
@@ -767,7 +771,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
   it('surfaces an unconfirmed mutation failure without optimistically changing the retained Image reference', async () => {
     const h = createEditHarness();
-    h.rpcService.updateImageReference$.and.returnValue(
+    h.rpcService.updateImageReference$.mockReturnValue(
       throwError(() => new RpcError(500, 'Synthetic internal failure'))
     );
     const action = h.component.onSelectImageForFragmentClick();
@@ -778,7 +782,7 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await action;
 
     expect(h.selectedFragment$.value?.imageId).toBe(101);
-    expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledOnceWith(84);
+    expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).toHaveBeenCalledExactlyOnceWith(84);
     expect(h.alertService.error).toHaveBeenCalledWith(
       'Could not confirm whether the Image reference was changed. Refresh the Fragment before retrying.'
     );
@@ -790,17 +794,19 @@ describe('FragmentComponent Image reference editing workflow', () => {
     await waitForDialogOpen(h);
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
-    const [, options] = h.dialog.open.calls.mostRecent().args;
+    const [, options] = vi.mocked(h.dialog.open).mock.lastCall!;
     expect(options.data).toEqual({ fragmentId: 84, imageId: 101, hasLink: false });
     expect(options.autoFocus).toBe('first-tabbable');
-    expect(options.restoreFocus).toBeTrue();
+    expect(options.restoreFocus).toBe(true);
 
     h.closed$.next(true);
     h.closed$.complete();
     await action;
 
-    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    const [, newImageId] = h.rpcService.updateImageReference$.calls.mostRecent().args;
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(84);
+    const [, newImageId] = vi.mocked(h.rpcService.updateImageReference$).mock.lastCall!;
     expect(newImageId).toBeNull();
     expect(h.fragmentLockService.unlockFragmentAfterFailedEdit).not.toHaveBeenCalled();
     expect(h.fragmentLockService.unlockFragment).not.toHaveBeenCalled();
@@ -845,8 +851,12 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
     // The pre-lock selected Fragment still had 101, so a lock was acquired. The
     // post-lock retained value already had 202, so no update is sent.
-    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    // The pre-lock selected Fragment still had 101, so a lock was acquired. The
+    // post-lock retained value already had 202, so no update is sent.
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(84);
     expect(h.rpcService.updateImageReference$).not.toHaveBeenCalled();
-    expect(h.fragmentLockService.unlockFragment).toHaveBeenCalledOnceWith(84, 'Image reference already current');
+    expect(h.fragmentLockService.unlockFragment).toHaveBeenCalledExactlyOnceWith(84, 'Image reference already current');
   });
 });

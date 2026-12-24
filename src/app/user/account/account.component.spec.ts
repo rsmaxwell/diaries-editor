@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
@@ -15,29 +16,40 @@ import { AccountComponent } from './account.component';
 describe('AccountComponent', () => {
   let fixture: ComponentFixture<AccountComponent>;
   let component: AccountComponent;
-  let rpc: jasmine.SpyObj<RpcService>;
-  let alerts: jasmine.SpyObj<AlertService>;
-  let access: jasmine.SpyObj<AccessTokenService>;
-  let refresh: jasmine.SpyObj<RefreshTokenService>;
-  let requestor: jasmine.SpyObj<TokenRequestor>;
+  let rpc: MockedObject<RpcService>;
+  let alerts: MockedObject<AlertService>;
+  let access: MockedObject<AccessTokenService>;
+  let refresh: MockedObject<RefreshTokenService>;
+  let requestor: MockedObject<TokenRequestor>;
 
   const CURRENT = 'Canary-Current-1!';
   const NEXT = 'Canary-NewPass-2!';
 
   beforeEach(async () => {
-    rpc = jasmine.createSpyObj<RpcService>('RpcService', ['changePassword$', 'getResponderVersion$']);
-    rpc.getResponderVersion$.and.returnValue(of({ name: 'r', version: 'v', buildID: 'b', builddate: '', gitCommit: '', gitBranch: '', gitURL: '' }));
-    alerts = jasmine.createSpyObj<AlertService>('AlertService', ['clear', 'info', 'error', 'getAlerts']);
-    alerts.getAlerts.and.returnValue(of([]));
-    access = jasmine.createSpyObj<AccessTokenService>('AccessTokenService', ['setToken'], { username: 'alice', isAdmin: false });
-    refresh = jasmine.createSpyObj<RefreshTokenService>('RefreshTokenService', ['setToken']);
-    requestor = jasmine.createSpyObj<TokenRequestor>('TokenRequestor', ['start']);
+    rpc = {
+      changePassword$: vi.fn().mockName('RpcService.changePassword$'), getResponderVersion$: vi.fn().mockName('RpcService.getResponderVersion$')
+    } as unknown as MockedObject<RpcService>;
+    rpc.getResponderVersion$.mockReturnValue(of({ name: 'r', version: 'v', buildID: 'b', builddate: '', gitCommit: '', gitBranch: '', gitURL: '' }));
+    alerts = {
+      clear: vi.fn().mockName('AlertService.clear'), info: vi.fn().mockName('AlertService.info'), error: vi.fn().mockName('AlertService.error'), getAlerts: vi.fn().mockName('AlertService.getAlerts')
+    } as unknown as MockedObject<AlertService>;
+    alerts.getAlerts.mockReturnValue(of([]));
+    access = {
+      setToken: vi.fn().mockName('AccessTokenService.setToken'), username: 'alice', isAdmin: false } as unknown as MockedObject<AccessTokenService>;
+    refresh = {
+      setToken: vi.fn().mockName('RefreshTokenService.setToken')
+    } as unknown as MockedObject<RefreshTokenService>;
+    requestor = {
+      start: vi.fn().mockName('TokenRequestor.start')
+    } as unknown as MockedObject<TokenRequestor>;
 
     await TestBed.configureTestingModule({
       imports: [AccountComponent],
       providers: [
         provideNoopAnimations(),
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl']) },
+        { provide: Router, useValue: {
+            navigate: vi.fn().mockName('Router.navigate'), navigateByUrl: vi.fn() .mockName('Router.navigateByUrl')
+          } },
         { provide: RpcService, useValue: rpc },
         { provide: AlertService, useValue: alerts },
         { provide: AccessTokenService, useValue: access },
@@ -60,21 +72,23 @@ describe('AccountComponent', () => {
 
   it('applies the shared password rule and the confirmation check before sending', () => {
     fill(CURRENT, 'Aa1!short');
-    expect(component.form.invalid).toBeTrue();
+    expect(component.form.invalid).toBe(true);
     fill(CURRENT, NEXT, NEXT + 'x');
-    expect(component.form.hasError('mismatch')).toBeTrue();
+    expect(component.form.hasError('mismatch')).toBe(true);
     fill(CURRENT, 'A' + 'a1!'.repeat(22));
-    expect(component.newPassword.hasError('maxlength')).toBeTrue();
+    expect(component.newPassword.hasError('maxlength')).toBe(true);
     component.onSubmit();
     expect(rpc.changePassword$).not.toHaveBeenCalled();
   });
 
   it('keeps this session signed in with the new tokens', () => {
-    rpc.changePassword$.and.returnValue(of({ accessToken: 'new-access', refreshToken: 'new-refresh', refreshPeriod: 36000 }));
+    rpc.changePassword$.mockReturnValue(of({ accessToken: 'new-access', refreshToken: 'new-refresh', refreshPeriod: 36000 }));
     fill(CURRENT, NEXT);
     component.onSubmit();
 
-    expect(rpc.changePassword$).toHaveBeenCalledOnceWith(CURRENT, NEXT);
+    expect(rpc.changePassword$).toHaveBeenCalledTimes(1);
+
+    expect(rpc.changePassword$).toHaveBeenCalledWith(CURRENT, NEXT);
     expect(access.setToken).toHaveBeenCalledWith('new-access');
     expect(refresh.setToken).toHaveBeenCalledWith('new-refresh');
     expect(requestor.start).toHaveBeenCalledWith(36000);
@@ -83,17 +97,17 @@ describe('AccountComponent', () => {
   });
 
   it('marks the current password when the Responder says it is wrong', () => {
-    rpc.changePassword$.and.returnValue(throwError(() => new RpcError(400, 'currentPasswordWrong')));
+    rpc.changePassword$.mockReturnValue(throwError(() => new RpcError(400, 'currentPasswordWrong')));
     fill(CURRENT, NEXT);
     component.onSubmit();
 
-    expect(alerts.error).toHaveBeenCalledWith(jasmine.stringMatching('Your current password is not correct.'));
-    expect(component.currentPassword.hasError('server')).toBeTrue();
+    expect(alerts.error).toHaveBeenCalledWith(expect.stringMatching('Your current password is not correct.'));
+    expect(component.currentPassword.hasError('server')).toBe(true);
     expect(access.setToken).not.toHaveBeenCalled();
   });
 
   it('marks the new password for a field refusal about it', () => {
-    rpc.changePassword$.and.returnValue(throwError(() => new RpcError(400, 'fieldTooManyBytes', undefined, ['newPassword', 72])));
+    rpc.changePassword$.mockReturnValue(throwError(() => new RpcError(400, 'fieldTooManyBytes', undefined, ['newPassword', 72])));
     fill(CURRENT, NEXT);
     component.onSubmit();
 
@@ -101,10 +115,10 @@ describe('AccountComponent', () => {
   });
 
   it('never shows a password in an alert', () => {
-    rpc.changePassword$.and.returnValue(throwError(() => new RpcError(400, 'currentPasswordWrong')));
+    rpc.changePassword$.mockReturnValue(throwError(() => new RpcError(400, 'currentPasswordWrong')));
     fill(CURRENT, NEXT);
     component.onSubmit();
-    const shown = [...alerts.error.calls.allArgs(), ...alerts.info.calls.allArgs()].flat().join(' ');
+    const shown = [...vi.mocked(alerts.error).mock.calls, ...vi.mocked(alerts.info).mock.calls].flat().join(' ');
     expect(shown).not.toContain(CURRENT);
     expect(shown).not.toContain(NEXT);
   });

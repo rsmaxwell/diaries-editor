@@ -1,5 +1,4 @@
 import { firstValueFrom, of } from 'rxjs';
-import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Buffer } from 'buffer';
 import { MAX_UPLOAD_BYTES, RpcError, RpcService, UPLOAD_TIMEOUT_MS } from './rpc.service';
 import { alertText } from '../utilities/rpc-reason';
@@ -8,6 +7,12 @@ import { fileRpcBaseline } from '../testing/file-rpc-baseline.fixture';
 import { deleteImageRpcContract } from '../testing/delete-image-rpc.fixture';
 
 describe('File RPC captured compatibility', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let service: RpcService;
   let client: any;
   let received: (topic: string, payload: Buffer, packet: unknown) => void;
@@ -68,8 +73,8 @@ describe('File RPC captured compatibility', () => {
       reply.payload.image = image;
       const value = await firstValueFrom(service.uploadFile$(new File(['synthetic'], 'plain.png')));
       expect(value).toEqual(reply.payload);
-      expect(Object.hasOwn(value, 'imageId')).toBeTrue();
-      expect(Object.hasOwn(value, 'image')).toBeTrue();
+      expect(Object.hasOwn(value, 'imageId')).toBe(true);
+      expect(Object.hasOwn(value, 'image')).toBe(true);
       expect(value.image).toEqual(image);
       expect(value.imageId).toBe(image?.id ?? null);
     });
@@ -80,11 +85,11 @@ describe('File RPC captured compatibility', () => {
       reply = baseline('upload-image-root'); addFields = additions;
       const value: any = await firstValueFrom(service.uploadFile$(new File(['synthetic'], 'plain.png', { type: 'image/png' })));
       expect(outgoing.function).toBe('uploadFile');
-      expect(Object.hasOwn(outgoing.args, 'subdir')).toBeFalse();
+      expect(Object.hasOwn(outgoing.args, 'subdir')).toBe(false);
       expect(value.name).toBe(reply.payload.name);
       expect(value.size).toBe(reply.payload.size);
       expect(value.url).toBe(reply.payload.url);
-      expect(Object.hasOwn(value, 'mtime')).toBeFalse();
+      expect(Object.hasOwn(value, 'mtime')).toBe(false);
       if (additions) expect(value.imageId).toBe(101);
     });
 
@@ -94,8 +99,8 @@ describe('File RPC captured compatibility', () => {
       expect(outgoing).toEqual({ function: 'listFiles', args: {} });
       expect(value.subdir).toBe('');
       expect(value.items.map(i => i.name)).toEqual(['alpha', 'empty', 'zeta', 'dated.jpg', 'plain.png']);
-      expect(Object.hasOwn(value.items[0], 'url')).toBeFalse();
-      expect(Object.hasOwn(value.items[4], 'dateTaken')).toBeFalse();
+      expect(Object.hasOwn(value.items[0], 'url')).toBe(false);
+      expect(Object.hasOwn(value.items[4], 'dateTaken')).toBe(false);
       expect(value.items[3].dateTaken).toBe(1577934245000);
     });
   }
@@ -117,7 +122,7 @@ describe('File RPC captured compatibility', () => {
 
   // 0091-DEF (N3, N4)
   it('refuses a file over the upload limit before reading or sending it', async () => {
-    const arrayBuffer = jasmine.createSpy('arrayBuffer');
+    const arrayBuffer = vi.fn().mockName('arrayBuffer');
     const big = { name: 'big.png', type: 'image/png', size: MAX_UPLOAD_BYTES + 1, arrayBuffer } as unknown as File;
     outgoing = undefined;
 
@@ -128,7 +133,7 @@ describe('File RPC captured compatibility', () => {
       error = e;
     }
 
-    expect(error instanceof RpcError).toBeTrue();
+    expect(error instanceof RpcError).toBe(true);
     expect(error.status).toBe(400);
     expect(error.reason).toBe('fileSizeInvalid');
     expect(error.inserts).toEqual([20]);
@@ -141,18 +146,18 @@ describe('File RPC captured compatibility', () => {
     expect(MAX_UPLOAD_BYTES).toBe(20 * 1024 * 1024);
     const atLimit = { name: 'max.png', type: 'image/png', size: MAX_UPLOAD_BYTES,
       arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as File;
-    const send = spyOn(service as any, 'authorisedRpcRequest').and.returnValue(of({}));
+    const send = vi.spyOn(service as any, 'authorisedRpcRequest').mockReturnValue(of({}));
     return firstValueFrom(service.uploadFile$(atLimit)).then(() => {
       expect(send).toHaveBeenCalledTimes(1);
     });
   });
 
   it('gives an upload 60 seconds to reply', async () => {
-    expect(UPLOAD_TIMEOUT_MS).toBe(60_000);
+    expect(UPLOAD_TIMEOUT_MS).toBe(60000);
     reply = baseline('upload-image-root');
-    const request = spyOn(service as any, 'rpcRequest').and.callThrough();
+    const request = vi.spyOn(service as any, 'rpcRequest');
     await firstValueFrom(service.uploadFile$(new File(['synthetic'], 'plain.png', { type: 'image/png' })));
-    expect(request.calls.mostRecent().args[6]).toBe(60_000);
+    expect(vi.mocked(request).mock.lastCall![6]).toBe(60000);
   });
 
   it('preserves the nested listing URL and request path', async () => {
@@ -165,32 +170,32 @@ describe('File RPC captured compatibility', () => {
   it('deserializes every successful captured body with additive fields', () => {
     for (const capture of fileRpcBaseline.filter(c => c.status.code === 200)) {
       const value: any = ReplyHandler.getBufferAsObject(Buffer.from(JSON.stringify({ ...capture.payload as object, futureField: true })));
-      expect(value).withContext(capture.caseId).toEqual(jasmine.objectContaining(capture.payload as object));
+      expect(value, capture.caseId).toEqual(expect.objectContaining(capture.payload as object));
     }
   });
 
   it('routes every captured error via the MQTT status property without deserializing its payload', () => {
     for (const capture of fileRpcBaseline.filter(c => c.status.code !== 200)) {
-      const error = jasmine.createSpy('error');
-      const deserialize = jasmine.createSpy('deserialize');
+      const error = vi.fn().mockName('error');
+      const deserialize = vi.fn().mockName('deserialize');
       const payload = Buffer.from(JSON.stringify(capture.payload));
-      const timer = setTimeout(() => fail('unhandled reply'), 1000);
+      const timer = setTimeout(() => expect.fail('unhandled reply'), 1000);
       (service as any).responseHandlers.set('correlation', {
         replyTopic: 'test/reply', observer: { error }, deserialize, timer
       });
       received('test/reply', payload, { properties: {
         correlationData: Buffer.from('correlation'), userProperties: { status: [JSON.stringify(capture.status)] }
       } });
-      const actual = error.calls.mostRecent().args[0] as RpcError;
-      expect(actual.status).withContext(capture.caseId).toBe(capture.status.code);
+      const actual = vi.mocked(error).mock.lastCall![0] as RpcError;
+      expect(actual.status, capture.caseId).toBe(capture.status.code);
       expect(actual.payload).toBe(payload);
       expect(deserialize).not.toHaveBeenCalled();
     }
   });
 
   it('ignores replies with the wrong topic or correlation ID', () => {
-    const next = jasmine.createSpy('next');
-    const timer = setTimeout(() => fail('reply not consumed'), 1000);
+    const next = vi.fn().mockName('next');
+    const timer = setTimeout(() => expect.fail('reply not consumed'), 1000);
     (service as any).responseHandlers.set('expected', {
       replyTopic: 'expected/reply', observer: { next, complete: () => {} },
       deserialize: ReplyHandler.getBufferAsObject, timer
@@ -200,7 +205,7 @@ describe('File RPC captured compatibility', () => {
     received('expected/reply', Buffer.from('{}'), { properties: { ...packet.properties, correlationData: Buffer.from('wrong') } });
     expect(next).not.toHaveBeenCalled();
     received('expected/reply', Buffer.from('{}'), packet);
-    expect(next).toHaveBeenCalledOnceWith({});
+    expect(next).toHaveBeenCalledExactlyOnceWith({});
   });
 
   for (const subdir of [undefined, '', 'Diary with spaces/images']) {
@@ -213,7 +218,7 @@ describe('File RPC captured compatibility', () => {
       } });
       expect(outgoingTopic).toBe('diaries/rpc/request');
       expect(outgoingOptions.qos).toBe(0);
-      expect(outgoingOptions.retain).toBeFalse();
+      expect(outgoingOptions.retain).toBe(false);
       expect(outgoingOptions.properties.responseTopic).toBe('diaries/rpc/fixture-client/response');
       expect(outgoingOptions.properties.correlationData.length).toBeGreaterThan(0);
       expect(outgoingOptions.properties.userProperties.accessToken).toBe('synthetic-client-token');
@@ -224,9 +229,9 @@ describe('File RPC captured compatibility', () => {
   for (const code of [400, 404, 409, 500]) {
     it(`preserves deletion status ${code} without retrying`, async () => {
       reply = deleteImageRpcContract.find(c => c.status.code === code);
-      const publish = spyOn(client, 'publish').and.callThrough();
-      await expectAsync(firstValueFrom(service.deleteImage$('image.png'))).toBeRejectedWith(
-        jasmine.objectContaining({ status: code, payload: Buffer.from(JSON.stringify(reply.payload)) })
+      const publish = vi.spyOn(client, 'publish');
+      await expect(firstValueFrom(service.deleteImage$('image.png'))).rejects.toEqual(
+        expect.objectContaining({ status: code, payload: Buffer.from(JSON.stringify(reply.payload)) })
       );
       expect(publish).toHaveBeenCalledTimes(1);
       expect((service as any).responseHandlers.size).toBe(0);
@@ -240,11 +245,11 @@ describe('File RPC captured compatibility', () => {
       getCurrentToken: () => currentToken,
       setToken: (value: string) => { currentToken = value; }
     };
-    const refresh = spyOn(service, 'refreshToken$').and.callFake(() => {
+    const refresh = vi.spyOn(service, 'refreshToken$').mockImplementation(() => {
       reply = deleteImageRpcContract[0];
       return of({ accessToken: 'refreshed-token' } as any);
     });
-    const publish = spyOn(client, 'publish').and.callThrough();
+    const publish = vi.spyOn(client, 'publish');
     expect(await firstValueFrom(service.deleteImage$('image.png'))).toEqual({
       id: 85, relativePath: 'diary-1830/images/img2221.jpg', deleted: true
     });
@@ -253,38 +258,38 @@ describe('File RPC captured compatibility', () => {
     expect(outgoingOptions.properties.userProperties.accessToken).toBe('refreshed-token');
   });
 
-  it('allows NAS-backed listFiles RPCs up to thirty seconds before timing out', fakeAsync(() => {
-    const publish = spyOn(client, 'publish').and.callFake(() => {});
-    const error = jasmine.createSpy('error');
+  it('allows NAS-backed listFiles RPCs up to thirty seconds before timing out', async () => {
+    const publish = vi.spyOn(client, 'publish').mockImplementation(() => {});
+    const error = vi.fn().mockName('error');
     service.listFiles$('diary/images').subscribe({ error });
-    flushMicrotasks();
-    tick(5_000);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(error).not.toHaveBeenCalled();
-    tick(24_999);
+    await vi.advanceTimersByTimeAsync(24999);
     expect(error).not.toHaveBeenCalled();
-    tick(1);
-    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ reason: 'Timeout' }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: 'Timeout' }));
     expect(publish).toHaveBeenCalledTimes(1);
     expect((service as any).responseHandlers.size).toBe(0);
-  }));
+  });
 
-  it('keeps the standard five-second timeout and clears an unanswered deletion', fakeAsync(() => {
-    const publish = spyOn(client, 'publish').and.callFake(() => {});
-    const error = jasmine.createSpy('error');
+  it('keeps the standard five-second timeout and clears an unanswered deletion', async () => {
+    const publish = vi.spyOn(client, 'publish').mockImplementation(() => {});
+    const error = vi.fn().mockName('error');
     service.deleteImage$('image.png').subscribe({ error });
-    flushMicrotasks();
-    tick(4999);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(4999);
     expect(error).not.toHaveBeenCalled();
-    tick(1);
-    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ reason: 'Timeout' }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: 'Timeout' }));
     expect(publish).toHaveBeenCalledTimes(1);
     expect((service as any).responseHandlers.size).toBe(0);
-  }));
+  });
 
   for (const fixture of deleteImageRpcContract) {
     it(`supports the synthetic deleteImage contract via shared transport (${fixture.caseId})`, async () => {
       reply = fixture;
-      const deserialize = jasmine.createSpy('deserialize').and.callFake(ReplyHandler.getBufferAsObject);
+      const deserialize = vi.fn().mockName('deserialize').mockImplementation(ReplyHandler.getBufferAsObject);
       const token = fixture.auth === 'missing' ? undefined : `synthetic-${fixture.auth}-token`;
       const request = firstValueFrom((service as any).rpcRequest(
         client, 'diaries/rpc/request', 'test/delete-image/reply', fixture.request,
@@ -296,9 +301,9 @@ describe('File RPC captured compatibility', () => {
       } else {
         try {
           await request;
-          fail('Expected RpcError');
+          expect.fail('Expected RpcError');
         } catch (error) {
-          expect(error instanceof RpcError).toBeTrue();
+          expect(error instanceof RpcError).toBe(true);
           expect((error as RpcError).status).toBe(fixture.status.code);
           expect((error as RpcError).payload).toEqual(Buffer.from(JSON.stringify(fixture.payload)));
           expect(deserialize).not.toHaveBeenCalled();
@@ -307,7 +312,7 @@ describe('File RPC captured compatibility', () => {
       expect(outgoingTopic).toBe('diaries/rpc/request');
       expect(outgoing).toEqual(fixture.request);
       expect(outgoingOptions.qos).toBe(0);
-      expect(outgoingOptions.retain).toBeFalse();
+      expect(outgoingOptions.retain).toBe(false);
       expect(outgoingOptions.properties.responseTopic).toBe('test/delete-image/reply');
       expect(outgoingOptions.properties.correlationData.length).toBeGreaterThan(0);
       expect(outgoingOptions.properties.userProperties?.accessToken).toBe(token);
@@ -330,15 +335,15 @@ describe('File RPC captured compatibility', () => {
 
   it('delivers a catalogue DeleteFile conflict as RpcError and clears the request', async () => {
     reply = { status: { code: 409, reason: 'pathProtected', inserts: ['protected.png'] }, payload: null };
-    const deserialize = jasmine.createSpy('deserialize');
+    const deserialize = vi.fn().mockName('deserialize');
     try {
       await firstValueFrom((service as any).rpcRequest(
         client, 'diaries/rpc/request', 'test/delete/reply',
         { function: 'deleteFile', args: { name: 'protected.png' } },
         'synthetic-client-token', deserialize));
-      fail('Expected a catalogue conflict');
+      expect.fail('Expected a catalogue conflict');
     } catch (error) {
-      expect(error instanceof RpcError).toBeTrue();
+      expect(error instanceof RpcError).toBe(true);
       expect((error as RpcError).status).toBe(409);
       expect(deserialize).not.toHaveBeenCalled();
       expect((service as any).responseHandlers.size).toBe(0);

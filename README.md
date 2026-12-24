@@ -126,12 +126,17 @@ Run the unit tests with:
 npm test
 ```
 
-This uses Angular/Karma test support. Use `npm test -- --watch=false` for a single run.
+This uses Vitest through the Angular `unit-test` builder, in Node with jsdom (no browser). Use
+`npm test -- --watch=false` for a single run. `src/test-setup.ts` restores spies after each test and provides the
+browser APIs that jsdom lacks (`matchMedia`, `ResizeObserver`, `navigator.clipboard`).
+
+On Windows, `scripts\windows\test.bat` runs the suite once without the console output of passing tests
+(`vitest-quiet.config.mts`), then the production build.
 
 The Jenkins pipeline (`diaries-editor-pipeline`, stage `test`) runs the same suite before every image build with
-`scripts/test.sh`: it installs Chromium in the build container and runs
-`ng test --watch=false --karma-config=karma-ci.conf.js` (headless Chromium, JUnit report in `test-results/`).
-A failing test stops the pipeline before the image is pushed. `karma-ci.conf.js` is used only there.
+`scripts/test.sh` (`ng test --watch=false` with the `dot` and `junit` reporters and `vitest-quiet.config.mts`,
+which shows console output only from failing tests; JUnit report in `test-results/`).
+A failing test stops the pipeline before the image is pushed.
 
 ## Configuration
 

@@ -65,7 +65,7 @@ describe('Step 13 RPC diagnostics redaction', () => {
     expect(cleared?.args.imageIdState).toBe('null');
     expect(cleared?.args.imageId).toBeNull();
     expect(ordinary?.args.imageIdState).toBe('omitted');
-    expect(Object.prototype.hasOwnProperty.call(ordinary?.args ?? {}, 'imageId')).toBeFalse();
+    expect(Object.prototype.hasOwnProperty.call(ordinary?.args ?? {}, 'imageId')).toBe(false);
   });
 
   it('records marqueeId presence state but never serialises the value', () => {

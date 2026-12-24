@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { Router } from '@angular/router';
 
 import { routes } from '../app.routes';
@@ -47,7 +48,7 @@ describe('return-url', () => {
 
     it('refuses full, protocol-relative, relative and backslash addresses', () => {
       for (const bad of ['https://evil.example/x', '//evil.example/x', 'diaries', '/\\evil.example', '/a\\b', ''])
-        expect(safeReturnUrl(bad, base)).withContext(bad).toBe('/');
+        expect(safeReturnUrl(bad, base), bad).toBe('/');
       expect(safeReturnUrl(undefined, base)).toBe('/');
       expect(safeReturnUrl(['/diaries'], base)).toBe('/');
     });
@@ -61,17 +62,21 @@ describe('return-url', () => {
 
   describe('navigateAfterSignin', () => {
     it('navigates to the cleaned address', async () => {
-      const router = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
-      router.navigateByUrl.and.resolveTo(true);
+      const router = {
+        navigateByUrl: vi.fn().mockName('Router.navigateByUrl')
+      } as unknown as MockedObject<Router>;
+      router.navigateByUrl.mockResolvedValue(true);
       await navigateAfterSignin(router, '/diaries-editor/diaries', '/diaries-editor/');
-      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/diaries');
+      expect(router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/diaries');
     });
 
     it('falls back to the start page when navigation fails', async () => {
-      const router = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
-      router.navigateByUrl.and.callFake((url: any) => url === '/' ? Promise.resolve(true) : Promise.reject(new Error('NG04002')));
-      await expectAsync(navigateAfterSignin(router, '/nowhere', '/')).toBeResolvedTo(true);
-      expect(router.navigateByUrl.calls.allArgs()).toEqual([['/nowhere'], ['/']]);
+      const router = {
+        navigateByUrl: vi.fn().mockName('Router.navigateByUrl')
+      } as unknown as MockedObject<Router>;
+      router.navigateByUrl.mockImplementation((url: any) => url === '/' ? Promise.resolve(true) : Promise.reject(new Error('NG04002')));
+      await expect(navigateAfterSignin(router, '/nowhere', '/')).resolves.toEqual(true);
+      expect(vi.mocked(router.navigateByUrl).mock.calls).toEqual([['/nowhere'], ['/']]);
     });
   });
 

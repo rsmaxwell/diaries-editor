@@ -30,8 +30,8 @@ describe('LegacyFragmentHtmlPipe', () => {
     );
 
     const document = new DOMParser().parseFromString(result, 'text/html');
-    expect(Array.from(document.querySelectorAll('img')).every(image => !image.hasAttribute('src'))).toBeTrue();
-    expect(document.querySelector('a')?.hasAttribute('href')).toBeFalse();
+    expect(Array.from(document.querySelectorAll('img')).every(image => !image.hasAttribute('src'))).toBe(true);
+    expect(document.querySelector('a')?.hasAttribute('href')).toBe(false);
   });
 
   it('builds the legacy image root from runtime configuration and diary name', () => {

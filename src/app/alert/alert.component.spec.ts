@@ -18,7 +18,9 @@ describe('AlertComponent', () => {
       imports: [AlertComponent],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        { provide: Router, useValue: {
+            navigate: vi.fn() .mockName('Router.navigate')
+          } },
         { provide: AlertService, useValue: { getAlert: () => of(alert), getAlerts: () => of([]) } },
         { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } },
         { provide: RpcService, useValue: { getResponderVersion$: () => of({ version: 'responder-test' }) } }

@@ -35,7 +35,7 @@ describe('SessionFragmentLocks', () => {
         let settled = false;
         const completion = locks.settle(1).then(() => { settled = true; });
         await Promise.resolve();
-        expect(settled).toBeFalse();
+        expect(settled).toBe(false);
         operation.acknowledge(); operation.finish();
         await completion;
         expect(locks.ids(1)).toEqual([17]);

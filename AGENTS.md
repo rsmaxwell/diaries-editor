@@ -11,7 +11,7 @@
 - `npm start` (or `ng serve`): Run the dev server at `http://localhost:4200/` with live reload.
 - `npm run build` (or `ng build`): Production build to `dist/`.
 - `npm run watch`: Development build in watch mode.
-- `npm test` (or `ng test`): Run unit tests with Karma/Jasmine; add `--code-coverage` for reports.
+- `npm test` (or `ng test`): Run unit tests with Vitest (Node + jsdom); add `--watch=false` for a single run.
 - `ng generate component|service|pipe <name>`: Scaffold Angular artifacts (e.g., `ng g component fragment/text-panel`).
 
 ## Coding Style & Naming Conventions
@@ -21,9 +21,9 @@
 - Prefer Angular DI, RxJS, and HttpClient; avoid direct DOM access.
 
 ## Testing Guidelines
-- Framework: Jasmine + Karma. Test files named `*.spec.ts` and colocated.
+- Framework: Vitest via the Angular `unit-test` builder (globals: `describe`, `it`, `expect`, `vi`). Test files named `*.spec.ts` and colocated; shared setup in `src/test-setup.ts`.
 - Use `TestBed` for components; mock services and keep tests deterministic.
-- Coverage via `karma-coverage` (output under `coverage/`). Aim to maintain or increase coverage on changed code.
+- No coverage tooling is installed. Add tests for changed code.
 
 ## Commit & Pull Request Guidelines
 - Commits: imperative mood and focused (e.g., `fragment: fix re-ordering issue`). Group related changes.

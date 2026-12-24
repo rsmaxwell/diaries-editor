@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
@@ -17,21 +18,22 @@ import { DiaryComponent } from './diary.component';
 describe('DiaryComponent', () => {
   let component: DiaryComponent;
   let fixture: ComponentFixture<DiaryComponent>;
-  let router: jasmine.SpyObj<Router>;
-  let rpcService: jasmine.SpyObj<RpcService>;
+  let router: MockedObject<Router>;
+  let rpcService: MockedObject<RpcService>;
   const diary$ = new BehaviorSubject<Diary>(new Diary(7, 0, 1000, 'Travel diary'));
   const pages$ = new BehaviorSubject<Page[]>([]);
 
   beforeEach(async () => {
-    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
-    rpcService = jasmine.createSpyObj<RpcService>('RpcService', [
-      'updatePage$',
-      'normalisePages$',
-      'getResponderVersion$'
-    ]);
-    rpcService.updatePage$.and.returnValue(of(1));
-    rpcService.normalisePages$.and.returnValue(of(1));
-    rpcService.getResponderVersion$.and.returnValue(of({
+    router = {
+      navigate: vi.fn().mockName('Router.navigate')
+    } as unknown as MockedObject<Router>;
+    rpcService = {
+      updatePage$: vi.fn().mockName('RpcService.updatePage$'), normalisePages$: vi.fn().mockName('RpcService.normalisePages$'),
+      getResponderVersion$: vi.fn().mockName('RpcService.getResponderVersion$')
+    } as unknown as MockedObject<RpcService>;
+    rpcService.updatePage$.mockReturnValue(of(1));
+    rpcService.normalisePages$.mockReturnValue(of(1));
+    rpcService.getResponderVersion$.mockReturnValue(of({
       name: 'responder', version: 'responder-test', buildID: 'test', builddate: '',
       gitCommit: '', gitBranch: '', gitURL: ''
     }));
@@ -39,8 +41,8 @@ describe('DiaryComponent', () => {
     const modelContext = {
       selectedDiary$: diary$,
       pages$: pages$,
-      setDiaryId: jasmine.createSpy('setDiaryId'),
-      cleanupTopicTree: jasmine.createSpy('cleanupTopicTree')
+      setDiaryId: vi.fn().mockName('setDiaryId'),
+      cleanupTopicTree: vi.fn().mockName('cleanupTopicTree')
     };
 
     await TestBed.configureTestingModule({
@@ -59,7 +61,7 @@ describe('DiaryComponent', () => {
           unlockFragmentAfterFailedEdit: () => Promise.resolve()
         } },
         { provide: ModelContext, useValue: modelContext },
-        { provide: AlertService, useValue: { error: jasmine.createSpy('error'), getAlerts: () => of([]) } },
+        { provide: AlertService, useValue: { error: vi.fn().mockName('error'), getAlerts: () => of([]) } },
         { provide: ClientBuildInfoService, useValue: { getBuildInfo: () => of({ version: 'client-test' }) } }
       ]
     }).compileComponents();
@@ -113,7 +115,7 @@ describe('DiaryComponent', () => {
     expect(handle.closest('.reader-link')).toBeNull();
 
     link.click();
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/diary/7/11']);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary/7/11']);
   });
 
   it('preserves page resequencing without triggering navigation', () => {
@@ -124,7 +126,7 @@ describe('DiaryComponent', () => {
     component.drop(dropEvent(2, 0));
 
     expect(component.dataSource.data.map(pageItem => pageItem.id)).toEqual([13, 11, 12]);
-    expect(rpcService.updatePage$).toHaveBeenCalledOnceWith(pages[2]);
+    expect(rpcService.updatePage$).toHaveBeenCalledExactlyOnceWith(pages[2]);
     expect(pages[2].sequence).toBe(0);
     expect(rpcService.normalisePages$).toHaveBeenCalledTimes(1);
     expect(router.navigate).not.toHaveBeenCalled();

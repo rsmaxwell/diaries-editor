@@ -10,7 +10,7 @@ describe('NavPillComponent (0085)', () => {
   });
 
   it('draws a button per slot and a gap for an empty slot, and runs the action', () => {
-    const home = jasmine.createSpy('home');
+    const home = vi.fn().mockName('home');
     fixture.componentRef.setInput('ariaLabel', 'Diary navigation');
     fixture.componentRef.setInput('buttons', [null, { label: 'Home', icon: 'home', action: home }, null]);
     fixture.detectChanges();

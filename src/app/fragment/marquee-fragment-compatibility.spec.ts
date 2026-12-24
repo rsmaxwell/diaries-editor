@@ -32,16 +32,16 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
       text: ''
     };
     const rpcService = {
-      addFragment$: jasmine.createSpy('addFragment$').and.returnValue(of(created))
+      addFragment$: vi.fn().mockName('addFragment$').mockReturnValue(of(created))
     };
     const modelContext = {
       selectedFragment$: new BehaviorSubject<Fragment | null>(fragment),
       fragments$: new BehaviorSubject<Fragment[]>([fragment]),
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
-    const router = { navigate: jasmine.createSpy('navigate'), url: '/diary/11/22/33' };
-    const alertService = { info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+    const router = { navigate: vi.fn().mockName('navigate'), url: '/diary/11/22/33' };
+    const alertService = { info: vi.fn().mockName('info'), error: vi.fn().mockName('error') };
 
     const component = new ImageViewerComponent(
       router as any,
@@ -60,16 +60,16 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
     await Promise.resolve();
 
     expect(rpcService.addFragment$).toHaveBeenCalledTimes(1);
-    const request = rpcService.addFragment$.calls.mostRecent().args[0] as AddFragmentRequest;
+    const request = vi.mocked(rpcService.addFragment$).mock.lastCall![0] as AddFragmentRequest;
     expect(request.pageId).toBe(22);
     expect(request.year).toBe(1830);
     expect(request.month).toBe(2);
     expect(request.day).toBe(3);
     expect(request.sequence).toBe(2000);
-    expect(Object.hasOwn(request, 'imageId')).toBeFalse();
-    expect(Object.hasOwn(request, 'type')).toBeFalse();
-    expect(modelContext.setFragmentId).toHaveBeenCalledOnceWith(34);
-    expect(modelContext.setMarqueeId).toHaveBeenCalledOnceWith(45);
+    expect(Object.hasOwn(request, 'imageId')).toBe(false);
+    expect(Object.hasOwn(request, 'type')).toBe(false);
+    expect(modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(34);
+    expect(modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(45);
   });
 
   it('keeps existing MARQUEE edit selection on marquee mode and never invokes Image-reference mutation', async () => {
@@ -80,19 +80,19 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
       selectedFragment$,
       selectedPage$,
       selectedMarquee$,
-      toggleEditMarqueeMode: jasmine.createSpy('toggleEditMarqueeMode')
+      toggleEditMarqueeMode: vi.fn().mockName('toggleEditMarqueeMode')
     };
-    const rpcService = { updateImageReference$: jasmine.createSpy('updateImageReference$') };
+    const rpcService = { updateImageReference$: vi.fn().mockName('updateImageReference$') };
 
     const component = new FragmentComponent(
       { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: jasmine.createSpy('navigate') } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
       {} as any,
       {} as any,
       modelContext as any,
       {} as any,
       rpcService as any,
-      { error: jasmine.createSpy('error') } as any,
+      { error: vi.fn().mockName('error') } as any,
       {} as any,
       {} as any
     );
@@ -106,19 +106,19 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
   it('keeps existing MARQUEE Fragment deletion on deleteFragment and never cascades to deleteImage', async () => {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);
     const rpcService = {
-      deleteFragment$: jasmine.createSpy('deleteFragment$').and.returnValue(of(33)),
-      deleteImage$: jasmine.createSpy('deleteImage$')
+      deleteFragment$: vi.fn().mockName('deleteFragment$').mockReturnValue(of(33)),
+      deleteImage$: vi.fn().mockName('deleteImage$')
     };
     const modelContext = {
       selectedFragment$,
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
-    const router = { navigate: jasmine.createSpy('navigate'), url: '/diary/11/22/33' };
-    const alertService = { info: jasmine.createSpy('info'), error: jasmine.createSpy('error') };
+    const router = { navigate: vi.fn().mockName('navigate'), url: '/diary/11/22/33' };
+    const alertService = { info: vi.fn().mockName('info'), error: vi.fn().mockName('error') };
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit')
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit')
     };
 
     const component = new ImageViewerComponent(
@@ -135,11 +135,13 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
 
     await (component as any).deleteSelectedFragment();
 
-    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(33);
-    expect(rpcService.deleteFragment$).toHaveBeenCalledOnceWith(33);
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(33);
+    expect(rpcService.deleteFragment$).toHaveBeenCalledExactlyOnceWith(33);
     expect(rpcService.deleteImage$).not.toHaveBeenCalled();
-    expect(alertService.info).not.toHaveBeenCalledWith(jasmine.stringMatching(/Catalogued Image/));
-    expect(modelContext.setMarqueeId).toHaveBeenCalledOnceWith(null);
-    expect(modelContext.setFragmentId).toHaveBeenCalledOnceWith(null);
+    expect(alertService.info).not.toHaveBeenCalledWith(expect.stringMatching(/Catalogued Image/));
+    expect(modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(null);
+    expect(modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(null);
   });
 });

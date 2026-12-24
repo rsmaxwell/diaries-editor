@@ -14,7 +14,9 @@ describe('PagefooterComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PagefooterComponent],
       providers: [
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) }
+        { provide: Router, useValue: {
+            navigate: vi.fn() .mockName('Router.navigate')
+          } }
       ]
     }).compileComponents();
 
@@ -28,26 +30,26 @@ describe('PagefooterComponent', () => {
   const bar = () => fixture.nativeElement.querySelector('.alert-bar') as HTMLElement;
 
   it('is hidden when there is no alert', () => {
-    expect(component.visible).toBeFalse();
+    expect(component.visible).toBe(false);
     expect(bar().classList).not.toContain('is-visible');
     expect(bar().getAttribute('aria-hidden')).toBe('true');
   });
 
   it('shows itself while an alert is showing and hides when it closes', () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     try {
       alerts.warning('Something to note');
       fixture.detectChanges();
-      expect(component.visible).toBeTrue();
+      expect(component.visible).toBe(true);
       expect(bar().classList).toContain('is-visible');
       expect(bar().getAttribute('aria-hidden')).toBeNull();
 
-      jasmine.clock().tick(3001); // AlertService closes alerts after 3 s
+      vi.advanceTimersByTime(3001); // AlertService closes alerts after 3 s
       fixture.detectChanges();
-      expect(component.visible).toBeFalse();
+      expect(component.visible).toBe(false);
       expect(bar().classList).not.toContain('is-visible');
     } finally {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     }
   });
 

@@ -9,8 +9,8 @@ describe('Fragment RPC contract', () => {
   let service: RpcService;
   let client: any;
   let received: (topic: string, payload: Buffer, packet: unknown) => void;
-  let published: Array<{ topic: string; payload: any; options: any }>;
-  let replyStatus: { code: number; reason: string };
+  let published: Array<{ topic: string; payload: any; options: any ; }>;
+  let replyStatus: { code: number; reason: string ; };
   let replyPayload: unknown;
   let accessToken: string;
   let router: any;
@@ -37,7 +37,7 @@ describe('Fragment RPC contract', () => {
     replyStatus = { code: 200, reason: 'success' };
     replyPayload = imageReply();
     accessToken = 'access-1';
-    router = { url: '/diary', navigate: jasmine.createSpy('navigate') };
+    router = { url: '/diary', navigate: vi.fn().mockName('navigate') };
 
     client = {
       on: (_event: string, callback: typeof received) => { received = callback; },
@@ -109,9 +109,9 @@ describe('Fragment RPC contract', () => {
         imageId: 101
       }
     });
-    expect(Object.hasOwn(published[0].payload.args, 'id')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'type')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBeFalse();
+    expect(Object.hasOwn(published[0].payload.args, 'id')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'type')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBe(false);
     expect(value).toEqual(imageReply());
     expect(value.marqueeId).toBeNull();
   });
@@ -130,7 +130,7 @@ describe('Fragment RPC contract', () => {
       sequence: 4.5,
       text: 'Incomplete image fragment'
     });
-    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBeFalse();
+    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBe(false);
   });
 
   it('preserves an explicit null imageId when requested', async () => {
@@ -139,7 +139,7 @@ describe('Fragment RPC contract', () => {
 
     await firstValueFrom(service.addFragment$(request));
 
-    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBeTrue();
+    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBe(true);
     expect(published[0].payload.args.imageId).toBeNull();
   });
 
@@ -152,9 +152,9 @@ describe('Fragment RPC contract', () => {
         await firstValueFrom(service.addFragment$(
           AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
         ));
-        fail('Expected RpcError');
+        expect.fail('Expected RpcError');
       } catch (error) {
-        expect(error instanceof RpcError).toBeTrue();
+        expect(error instanceof RpcError).toBe(true);
         expect((error as RpcError).status).toBe(code);
         expect((error as RpcError).reason).toBe(`synthetic${code}`);
       }
@@ -170,9 +170,9 @@ describe('Fragment RPC contract', () => {
       await firstValueFrom(service.addFragment$(
         AddFragmentRequest.withoutMarquee(12, 1830, 2, 3, 4.5, 'Image fragment', 101)
       ));
-      fail('Expected RpcError');
+      expect.fail('Expected RpcError');
     } catch (error) {
-      expect(error instanceof RpcError).toBeTrue();
+      expect(error instanceof RpcError).toBe(true);
       expect((error as RpcError).status).toBe(401);
     }
 
@@ -242,10 +242,10 @@ describe('Fragment RPC contract', () => {
         text: 'Text-only edit'
       }
     });
-    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'pageId')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'type')).toBeFalse();
+    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'pageId')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'type')).toBe(false);
   });
 
   it('sends a positive imageId only through deliberate IMAGE replacement', async () => {
@@ -269,7 +269,7 @@ describe('Fragment RPC contract', () => {
         imageId: 202
       }
     });
-    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBeFalse();
+    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBe(false);
   });
 
   it('sends explicit imageId null only through deliberate IMAGE clear', async () => {
@@ -280,16 +280,16 @@ describe('Fragment RPC contract', () => {
       version: 9
     }, null));
 
-    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBeTrue();
+    expect(Object.hasOwn(published[0].payload.args, 'imageId')).toBe(true);
     expect(published[0].payload.args.imageId).toBeNull();
-    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'pageId')).toBeFalse();
-    expect(Object.hasOwn(published[0].payload.args, 'type')).toBeFalse();
+    expect(Object.hasOwn(published[0].payload.args, 'marqueeId')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'pageId')).toBe(false);
+    expect(Object.hasOwn(published[0].payload.args, 'type')).toBe(false);
   });
 
   function coordinator(): EditorSignOutService {
     const locks = new FragmentLockService(service, {
-      error: jasmine.createSpy('error'), info: jasmine.createSpy('info')
+      error: vi.fn().mockName('error'), info: vi.fn().mockName('info')
     } as any);
     return new EditorSignOutService(locks);
   }
@@ -297,7 +297,7 @@ describe('Fragment RPC contract', () => {
   it('waits for an outstanding acquisition before completing session cleanup', async () => {
     replyPayload = 84;
     const acquiring = firstValueFrom(service.lockFragment$(84));
-    const end = jasmine.createSpy('endSession');
+    const end = vi.fn().mockName('endSession');
     const result = coordinator().signOut(async () => 'cancel', end);
     expect(end).not.toHaveBeenCalled();
     await acquiring;
@@ -311,7 +311,7 @@ describe('Fragment RPC contract', () => {
     replyPayload = 84;
     await firstValueFrom(service.lockFragment$(84));
     unlockStatuses = [401, 409];
-    const end = jasmine.createSpy('endSession');
+    const end = vi.fn().mockName('endSession');
     expect(await coordinator().signOut(async () => 'cancel', end)).toBe('signed-out');
     expect(published.map(item => item.payload.function)).toEqual([
       'lockFragment', 'unlockFragment', 'refreshToken', 'unlockFragment'
@@ -326,9 +326,9 @@ describe('Fragment RPC contract', () => {
     replyPayload = 84;
     await firstValueFrom(service.lockFragment$(84));
     unlockStatuses = [401, 500];
-    const end = jasmine.createSpy('endSession');
+    const end = vi.fn().mockName('endSession');
     const signOut = coordinator();
-    await expectAsync(signOut.signOut(async () => 'cancel', end)).toBeRejected();
+    await expect(signOut.signOut(async () => 'cancel', end)).rejects.toThrow();
     expect(service.sessionFragmentLockIds()).toEqual([84]);
     expect(end).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
@@ -342,7 +342,7 @@ describe('Fragment RPC contract', () => {
     replyPayload = 84;
     await firstValueFrom(service.lockFragment$(84));
     unlockStatuses = [409];
-    await expectAsync(firstValueFrom(service.unlockFragment$(84))).toBeRejectedWith(jasmine.any(RpcError));
+    await expect(firstValueFrom(service.unlockFragment$(84))).rejects.toEqual(expect.any(RpcError));
     expect(service.sessionFragmentLockIds()).toEqual([84]);
     expect(router.navigate).not.toHaveBeenCalled();
   });

@@ -7,7 +7,7 @@ describe('0054 shared Quill toolbar', () => {
     expect(toolbar[1]).toEqual([{ color: [] }, { background: [] }]);
     expect(JSON.stringify(toolbar)).toContain('"font"');
     expect(JSON.stringify(toolbar)).toContain('"size"');
-    expect(toolbar).toContain(['link']);
+    expect(toolbar).toContainEqual(['link']);
     expect(JSON.stringify(toolbar)).not.toContain('"image"');
   });
 
@@ -22,11 +22,11 @@ describe('0054 shared Quill toolbar', () => {
       root.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    expect(paste('<p>Hello <a href="https://example.org">link</a></p>')).toBeFalse();
-    expect(paste('<p>caption</p><img src="data:image/png;base64,abc">')).toBeTrue();
-    expect(paste('<img>')).toBeTrue();
+    expect(paste('<p>Hello <a href="https://example.org">link</a></p>')).toBe(false);
+    expect(paste('<p>caption</p><img src="data:image/png;base64,abc">')).toBe(true);
+    expect(paste('<img>')).toBe(true);
     stop();
-    expect(paste('<img src="https://example.org/p.png">')).toBeFalse();
+    expect(paste('<img src="https://example.org/p.png">')).toBe(false);
   });
 
   it('blocks image file drops but permits ordinary text drops', () => {
@@ -40,8 +40,8 @@ describe('0054 shared Quill toolbar', () => {
       root.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    expect(drop('text/plain')).toBeFalse();
-    expect(drop('image/png')).toBeTrue();
+    expect(drop('text/plain')).toBe(false);
+    expect(drop('image/png')).toBe(true);
     stop();
   });
   it('removes newly pasted inline-image embeds without rewriting loaded legacy content', () => {
@@ -79,7 +79,7 @@ describe('0054 shared Quill toolbar', () => {
       items: [], files: [{ type: 'image/png' }], getData: () => ''
     } });
     root.dispatchEvent(event);
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     stop();
   });
 

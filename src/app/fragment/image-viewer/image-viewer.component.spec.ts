@@ -89,16 +89,16 @@ describe('ImageViewerComponent source heading', () => {
       expect(c.marqueeDisplayMode).toBe('current');
       expect(c.effectiveMarqueeDisplayMode).toBe('all');
       expect(c.visibleOtherMarquees).toEqual([selected, other]);
-      expect(c.canToggleMarqueeDisplay).toBeFalse();
+      expect(c.canToggleMarqueeDisplay).toBe(false);
       expect((c as any).marqueeAtPointer(new DOMPoint(350, 450))).toBe(other);
-      const select = spyOn(c, 'onSelectMarquee').and.resolveTo();
+      const select = vi.spyOn(c, 'onSelectMarquee').mockResolvedValue(undefined);
       c.onOtherMarqueeKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), other);
-      expect(select).toHaveBeenCalledOnceWith(other);
+      expect(select).toHaveBeenCalledExactlyOnceWith(other);
       c.toggleMarqueeDisplayMode();
       expect(c.marqueeDisplayMode).toBe('current');
       expect(sessionStorage.getItem(key)).toBeNull();
       c.marquee = other;
-      expect(c.canToggleMarqueeDisplay).toBeTrue();
+      expect(c.canToggleMarqueeDisplay).toBe(true);
       expect(c.effectiveMarqueeDisplayMode).toBe('current');
       expect(c.visibleOtherMarquees).toEqual([]);
       c.marquee = null;
@@ -109,7 +109,7 @@ describe('ImageViewerComponent source heading', () => {
       const { c, selected, other } = setup();
       c.toggleMarqueeDisplayMode();
       c.marquee = null;
-      expect(c.canToggleMarqueeDisplay).toBeFalse();
+      expect(c.canToggleMarqueeDisplay).toBe(false);
       expect(c.visibleOtherMarquees).toEqual([selected, other]);
       c.toggleMarqueeDisplayMode();
       c.marquee = other;
@@ -124,22 +124,22 @@ describe('ImageViewerComponent source heading', () => {
       expect(c.displayedMarquee).toBeNull();
       expect(c.effectiveMarqueeDisplayMode).toBe('all');
       expect(c.visibleOtherMarquees.map(m => m.id)).toEqual([9]);
-      expect(c.canToggleMarqueeDisplay).toBeFalse();
+      expect(c.canToggleMarqueeDisplay).toBe(false);
       (c as any).page = new Page(5, 1, 'new', '.jpg', 1200, 1800, 1000, 1);
       expect(c.visibleOtherMarquees).toEqual([]);
       c.imageURL = '';
       expect(c.visibleOtherMarquees).toEqual([]);
-      expect(c.canToggleMarqueeDisplay).toBeFalse();
+      expect(c.canToggleMarqueeDisplay).toBe(false);
     });
 
     it('selects visible targets by keyboard only in all mode', () => {
       const { c, other } = setup();
-      const select = spyOn(c, 'onSelectMarquee').and.resolveTo();
+      const select = vi.spyOn(c, 'onSelectMarquee').mockResolvedValue(undefined);
       c.onOtherMarqueeKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }), other);
       expect(select).not.toHaveBeenCalled();
       c.toggleMarqueeDisplayMode();
       c.onOtherMarqueeKeyDown(new KeyboardEvent('keydown', { key: ' ' }), other);
-      expect(select).toHaveBeenCalledOnceWith(other);
+      expect(select).toHaveBeenCalledExactlyOnceWith(other);
     });
   });
 });
@@ -160,23 +160,23 @@ describe('ImageViewerComponent mixed Fragment deletion', () => {
 
   function createDeleteHarness(fragment: Fragment | null = imageFragment) {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);
-    const router = { url: '/diary/11/22/84', navigate: jasmine.createSpy('navigate') };
+    const router = { url: '/diary/11/22/84', navigate: vi.fn().mockName('navigate') };
     const rpcService = {
-      deleteFragment$: jasmine.createSpy('deleteFragment$').and.returnValue(of(84)),
-      deleteImage$: jasmine.createSpy('deleteImage$')
+      deleteFragment$: vi.fn().mockName('deleteFragment$').mockReturnValue(of(84)),
+      deleteImage$: vi.fn().mockName('deleteImage$')
     };
     const alertService = {
-      info: jasmine.createSpy('info'),
-      error: jasmine.createSpy('error')
+      info: vi.fn().mockName('info'),
+      error: vi.fn().mockName('error')
     };
     const modelContext = {
       selectedFragment$,
-      setFragmentId: jasmine.createSpy('setFragmentId'),
-      setMarqueeId: jasmine.createSpy('setMarqueeId')
+      setFragmentId: vi.fn().mockName('setFragmentId'),
+      setMarqueeId: vi.fn().mockName('setMarqueeId')
     };
     const fragmentLockService = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit')
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit')
     };
 
     const component = new ImageViewerComponent(
@@ -199,12 +199,14 @@ describe('ImageViewerComponent mixed Fragment deletion', () => {
 
     await (h.component as any).deleteSelectedFragment();
 
-    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledOnceWith(84);
-    expect(h.rpcService.deleteFragment$).toHaveBeenCalledOnceWith(84);
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledTimes(1);
+
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledWith(84);
+    expect(h.rpcService.deleteFragment$).toHaveBeenCalledExactlyOnceWith(84);
     expect(h.rpcService.deleteImage$).not.toHaveBeenCalled();
-    expect(h.modelContext.setMarqueeId).toHaveBeenCalledOnceWith(null);
-    expect(h.modelContext.setFragmentId).toHaveBeenCalledOnceWith(null);
-    expect(h.router.navigate).toHaveBeenCalledOnceWith(['/diary', 11, 22]);
+    expect(h.modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(null);
+    expect(h.modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(null);
+    expect(h.router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 11, 22]);
     expect(h.alertService.info).toHaveBeenCalledWith(
       'Fragment 84 deleted. Catalogued Image 101 and its file were kept.'
     );
@@ -213,12 +215,12 @@ describe('ImageViewerComponent mixed Fragment deletion', () => {
   it('allows the generic Ctrl+Delete Fragment shortcut when an IMAGE Fragment has no Marquee', () => {
     const h = createDeleteHarness();
     h.component.marquee = null;
-    const deleteSelectedFragment = spyOn<any>(h.component, 'deleteSelectedFragment');
+    const deleteSelectedFragment = vi.spyOn(h.component as any, 'deleteSelectedFragment').mockReturnValue(undefined);
     const event = new KeyboardEvent('keydown', { key: 'Delete', ctrlKey: true, cancelable: true });
 
     h.component.onKeyDown(event);
 
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     expect(deleteSelectedFragment).toHaveBeenCalledTimes(1);
   });
 });

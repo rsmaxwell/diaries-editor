@@ -29,21 +29,21 @@ describe('AnnualEditorComponent (0054)', () => {
   } as Fragment);
 
   function fixture(signOut?: EditorSignOutService, drafts?: DraftStore, group: Fragment[] = []) {
-    const mqtt = { getConnection: jasmine.createSpy('getConnection').and.resolveTo({}) };
-    const lists = { subscribeToTopicTree$: jasmine.createSpy('subscribeToTopicTree$').and.returnValue(of(group)) };
+    const mqtt = { getConnection: vi.fn().mockName('getConnection').mockResolvedValue({}) };
+    const lists = { subscribeToTopicTree$: vi.fn().mockName('subscribeToTopicTree$').mockReturnValue(of(group)) };
     const rpc = {
-      updateFragment$: jasmine.createSpy('updateFragment$').and.returnValue(of(fragment())),
-      updateImageLink$: jasmine.createSpy('updateImageLink$').and.returnValue(of(fragment())),
-      updateFragmentContent$: jasmine.createSpy('updateFragmentContent$').and.returnValue(of(1)),
-      addAnnualFragment$: jasmine.createSpy('addAnnualFragment$').and.returnValue(of(fragment())),
-      deleteFragment$: jasmine.createSpy('deleteFragment$').and.returnValue(of({}))
+      updateFragment$: vi.fn().mockName('updateFragment$').mockReturnValue(of(fragment())),
+      updateImageLink$: vi.fn().mockName('updateImageLink$').mockReturnValue(of(fragment())),
+      updateFragmentContent$: vi.fn().mockName('updateFragmentContent$').mockReturnValue(of(1)),
+      addAnnualFragment$: vi.fn().mockName('addAnnualFragment$').mockReturnValue(of(fragment())),
+      deleteFragment$: vi.fn().mockName('deleteFragment$').mockReturnValue(of({}))
     };
     const locks = {
-      lockFragmentForEdit: jasmine.createSpy('lockFragmentForEdit').and.resolveTo(true),
-      unlockFragment: jasmine.createSpy('unlockFragment').and.resolveTo(true),
-      unlockFragmentAfterFailedEdit: jasmine.createSpy('unlockFragmentAfterFailedEdit').and.resolveTo()
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(true),
+      unlockFragment: vi.fn().mockName('unlockFragment').mockResolvedValue(true),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit').mockResolvedValue(undefined)
     };
-    const alerts = { error: jasmine.createSpy('error') };
+    const alerts = { error: vi.fn().mockName('error') };
     const reorder = new FragmentReorderService(rpc as any, locks as any);
     const component = new AnnualEditorComponent(mqtt as any, lists as any, rpc as any, locks as any, alerts as any, reorder, signOut,
       undefined, drafts, { userId: 7 } as any);
@@ -59,7 +59,7 @@ describe('AnnualEditorComponent (0054)', () => {
       component.newText = '<p><strong>Hello</strong> <span style="color: rgb(200, 0, 0)">world</span></p>';
       await component.add();
       expect(rpc.addAnnualFragment$).toHaveBeenCalled();
-      const request = rpc.addAnnualFragment$.calls.mostRecent().args[0];
+      const request = vi.mocked(rpc.addAnnualFragment$).mock.lastCall![0];
       expect(request.placement).toBe(placement);
       expect(request.text).toContain('color:');
       expect(component.newText).toBe('');
@@ -73,15 +73,15 @@ describe('AnnualEditorComponent (0054)', () => {
       component.editText = '<p><span>Original</span></p>';
       component.onEditQuillCreated({
         root: document.createElement('div'),
-        on: jasmine.createSpy('on'),
-        off: jasmine.createSpy('off'),
-        clipboard: { convert: ({ html }: { html: string }) => ({
+        on: vi.fn().mockName('on'),
+        off: vi.fn().mockName('off'),
+        clipboard: { convert: ({ html }: { html: string ; }) => ({
           ops: [{ insert: html.replace(/<[^>]+>/g, '') + '\n' }]
         }) }
       } as any);
       await component.save(item);
       expect(rpc.updateFragment$).not.toHaveBeenCalled();
-      expect(locks.unlockFragment).toHaveBeenCalledOnceWith(item.id, 'annual edit unchanged');
+      expect(locks.unlockFragment).toHaveBeenCalledExactlyOnceWith(item.id, 'annual edit unchanged');
       expect(component.editingId).toBeNull();
     });
   }
@@ -92,7 +92,7 @@ describe('AnnualEditorComponent (0054)', () => {
     component.editText = '<p>Unwanted change</p>';
     await component.cancel();
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
-    expect(locks.unlockFragment).toHaveBeenCalledOnceWith(54, 'cancel annual edit');
+    expect(locks.unlockFragment).toHaveBeenCalledExactlyOnceWith(54, 'cancel annual edit');
   });
 
   it('retains lock and content after failed save, allowing retry', async () => {
@@ -100,13 +100,13 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment();
     await component.beginEdit(item);
     component.editText = '<p>Edited</p>';
-    rpc.updateFragment$.and.returnValue(throwError(() => new RpcError(409, 'fragmentLocked')));
+    rpc.updateFragment$.mockReturnValue(throwError(() => new RpcError(409, 'fragmentLocked')));
     await component.save(item);
     expect(component.editingId).toBe(54);
     expect(component.editText).toBe('<p>Edited</p>');
     expect(alerts.error).toHaveBeenCalled();
     expect(component.saveError).toContain('Someone else is editing this fragment.');
-    rpc.updateFragment$.and.returnValue(of(item));
+    rpc.updateFragment$.mockReturnValue(of(item));
     await component.save(item);
     expect(component.editingId).toBeNull();
     expect(component.saveError).toBeNull();
@@ -116,7 +116,7 @@ describe('AnnualEditorComponent (0054)', () => {
     const { component, locks, alerts } = fixture();
     const item = fragment();
     await component.beginEdit(item);
-    locks.unlockFragment.and.resolveTo(false);
+    locks.unlockFragment.mockResolvedValue(false);
     await component.cancel();
     expect(component.editingId).toBe(item.id);
     expect(alerts.error).toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('AnnualEditorComponent (0054)', () => {
   it('does not race a navigation unlock against an in-flight save', async () => {
     const { component, rpc, locks } = fixture();
     const pending = new Subject<Fragment>();
-    rpc.updateFragment$.and.returnValue(pending);
+    rpc.updateFragment$.mockReturnValue(pending);
     await component.beginEdit(fragment());
     component.editText = '<p>Saving</p>';
     const save = component.save(fragment());
@@ -187,25 +187,25 @@ describe('AnnualEditorComponent (0054)', () => {
       ];
       await component.drop({ previousIndex: 0, currentIndex: 2 } as any);
       expect(locks.lockFragmentForEdit).toHaveBeenCalledWith(11);
-      const moved = rpc.updateFragment$.calls.mostRecent().args[0];
+      const moved = vi.mocked(rpc.updateFragment$).mock.lastCall![0];
       expect(moved.id).toBe(11);
       expect(moved.sequence).toBeGreaterThan(3);
       expect(moved.year).toBe(1830);
       expect(moved.placement).toBe(placement);
       expect(component.fragments.map(f => f.id)).toEqual([12, 13, 11]);
-      expect(component.reorderInFlight).toBeFalse();
+      expect(component.reorderInFlight).toBe(false);
     });
   }
 
   it('restores original order and releases the lock if drag-reorder RPC fails', async () => {
     const { component, rpc, locks, alerts } = fixture();
     component.fragments = [fragment({ id: 11, sequence: 1 }), fragment({ id: 12, sequence: 2 })];
-    rpc.updateFragment$.and.returnValue(throwError(() => new Error('RPC failed')));
+    rpc.updateFragment$.mockReturnValue(throwError(() => new Error('RPC failed')));
     await component.drop({ previousIndex: 0, currentIndex: 1 } as any);
     expect(component.fragments.map(f => f.id)).toEqual([11, 12]);
     expect(locks.unlockFragmentAfterFailedEdit).toHaveBeenCalledWith(11);
     expect(alerts.error).toHaveBeenCalled();
-    expect(component.busy).toBeFalse();
+    expect(component.busy).toBe(false);
   });
 
   it('ignores drag-reorder during an edit or another operation', async () => {
@@ -224,21 +224,21 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment();
     await component.beginEdit(item);
     component.editText = '<p>Edited</p>';
-    rpc.updateFragment$.and.returnValue(throwError(() => new Error('failed')));
-    expect(await component.save(item)).toBeFalse();
+    rpc.updateFragment$.mockReturnValue(throwError(() => new Error('failed')));
+    expect(await component.save(item)).toBe(false);
     expect(component.editText).toBe('<p>Edited</p>');
-    rpc.updateFragment$.and.returnValue(of(item));
-    expect(await component.save(item)).toBeTrue();
+    rpc.updateFragment$.mockReturnValue(of(item));
+    expect(await component.save(item)).toBe(true);
   });
 
   it('reports annual creation failure without discarding the new buffer', async () => {
     const { component, rpc } = fixture();
     component.newText = '<p>New</p>';
-    rpc.addAnnualFragment$.and.returnValue(throwError(() => new Error('failed')));
-    expect(await component.add()).toBeFalse();
+    rpc.addAnnualFragment$.mockReturnValue(throwError(() => new Error('failed')));
+    expect(await component.add()).toBe(false);
     expect(component.newText).toBe('<p>New</p>');
-    rpc.addAnnualFragment$.and.returnValue(of(fragment()));
-    expect(await component.add()).toBeTrue();
+    rpc.addAnnualFragment$.mockReturnValue(of(fragment()));
+    expect(await component.add()).toBe(true);
     expect(component.newText).toBe('');
   });
 
@@ -252,11 +252,11 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(component.editingId).toBe(item.id);
     expect(component.editText).toBe('<p>Keep this</p>');
     component.resumeAfterSignOut();
-    locks.lockFragmentForEdit.and.resolveTo(false);
-    expect(await component.save(item)).toBeFalse();
+    locks.lockFragmentForEdit.mockResolvedValue(false);
+    expect(await component.save(item)).toBe(false);
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
-    locks.lockFragmentForEdit.and.resolveTo(true);
-    expect(await component.save(item)).toBeTrue();
+    locks.lockFragmentForEdit.mockResolvedValue(true);
+    expect(await component.save(item)).toBe(true);
     expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(3);
   });
 
@@ -265,10 +265,10 @@ describe('AnnualEditorComponent (0054)', () => {
     await component.beginEdit(fragment());
     component.editText = '<p>Keep this</p>';
     component.suspendForSignOut();
-    locks.unlockFragment.and.resolveTo(false);
-    await expectAsync(component.releaseLocksForSignOut()).toBeRejected();
+    locks.unlockFragment.mockResolvedValue(false);
+    await expect(component.releaseLocksForSignOut()).rejects.toThrow();
     expect(component.editText).toBe('<p>Keep this</p>');
-    locks.unlockFragment.and.resolveTo(true);
+    locks.unlockFragment.mockResolvedValue(true);
     await component.releaseLocksForSignOut();
     component.ngOnDestroy();
     expect(locks.unlockFragment).toHaveBeenCalledTimes(2);
@@ -278,7 +278,7 @@ describe('AnnualEditorComponent (0054)', () => {
     const { component, locks, rpc } = fixture();
     const item = fragment();
     const pending = new Subject<Fragment>();
-    rpc.updateFragment$.and.returnValue(pending);
+    rpc.updateFragment$.mockReturnValue(pending);
     await component.beginEdit(item);
     component.editText = '<p>Saving</p>';
     const save = component.save(item);
@@ -286,11 +286,11 @@ describe('AnnualEditorComponent (0054)', () => {
     const cleanup = component.releaseLocksForSignOut();
     expect(locks.unlockFragment).not.toHaveBeenCalled();
     // 0069 E3: save first re-takes the lock, so the update request is sent one step later.
-    for (let i = 0; i < 20 && !rpc.updateFragment$.calls.any(); i++) await Promise.resolve();
+    for (let i = 0; i < 20 && !(vi.mocked(rpc.updateFragment$).mock.calls.length > 0); i++) await Promise.resolve();
     expect(rpc.updateFragment$).toHaveBeenCalled();
     expect(locks.unlockFragment).not.toHaveBeenCalled();
     pending.next(item); pending.complete();
-    expect(await save).toBeTrue();
+    expect(await save).toBe(true);
     await cleanup;
     expect(locks.unlockFragment).not.toHaveBeenCalled();
   });
@@ -299,10 +299,10 @@ describe('AnnualEditorComponent (0054)', () => {
     const coordinator = new EditorSignOutService();
     const { component, rpc } = fixture(coordinator);
     component.newText = '<p>Draft</p>';
-    const end = jasmine.createSpy('end');
+    const end = vi.fn().mockName('end');
     expect(await coordinator.signOut(async () => {
-      expect(component.signOutSuspended).toBeTrue();
-      expect(await component.add()).toBeFalse();
+      expect(component.signOutSuspended).toBe(true);
+      expect(await component.add()).toBe(false);
       return 'save';
     }, end)).toBe('signed-out');
     expect(rpc.addAnnualFragment$).toHaveBeenCalledTimes(1);
@@ -315,13 +315,13 @@ describe('AnnualEditorComponent (0054)', () => {
     const { component, locks } = fixture(coordinator);
     await component.beginEdit(fragment());
     component.editText = '<p>Unsaved</p>';
-    const end = jasmine.createSpy('end');
+    const end = vi.fn().mockName('end');
     expect(await coordinator.signOut(async () => 'cancel', end)).toBe('cancelled');
     expect(component.editText).toBe('<p>Unsaved</p>');
-    expect(component.signOutSuspended).toBeFalse();
+    expect(component.signOutSuspended).toBe(false);
     expect(locks.unlockFragment).not.toHaveBeenCalled();
     component.ngOnDestroy();
-    const choose = jasmine.createSpy('choose');
+    const choose = vi.fn().mockName('choose');
     expect(await coordinator.signOut(choose, end)).toBe('signed-out');
     expect(choose).not.toHaveBeenCalled();
   });
@@ -331,8 +331,8 @@ describe('AnnualEditorComponent (0054)', () => {
     component.newImageId = 12;
     component.newImageLinkUrl = 'https://example.test/a';
     component.newText = '<p>Caption</p>';
-    expect(await component.add()).toBeTrue();
-    const request = rpc.addAnnualFragment$.calls.mostRecent().args[0];
+    expect(await component.add()).toBe(true);
+    const request = vi.mocked(rpc.addAnnualFragment$).mock.lastCall![0];
     expect(request.text).toBe('<p>Caption</p>');
     expect(request.imageId).toBe(12);
     expect(request.imageLinkUrl).toBe('https://example.test/a');
@@ -343,22 +343,22 @@ describe('AnnualEditorComponent (0054)', () => {
     const { component, rpc } = fixture();
     component.diaryName = 'diary-1828';
     const closed = new Subject<any>();
-    const open = jasmine.createSpy('open').and.returnValue({ closed });
+    const open = vi.fn().mockName('open').mockReturnValue({ closed });
     (component as any).dialog = { open };
     const choosing = component.chooseNewImage();
-    const config = open.calls.mostRecent().args[1];
+    const config = vi.mocked(open).mock.lastCall![1];
     expect(config.data.selectionMode).toBe('catalogue-image');
-    expect(config.data.select).toBeTrue();
+    expect(config.data.select).toBe(true);
     expect(config.data.path$.value).toBe('/diary-1828/images');
     closed.next({ url: 'u', name: 'img.png', imageId: 34, relativePath: 'images/img.png' });
     closed.complete();
     await choosing;
     expect(component.newImageId).toBe(34);
     expect(component.newImageLabel).toBe('images/img.png');
-    expect(component.hasNewDraft()).toBeTrue();
+    expect(component.hasNewDraft()).toBe(true);
     component.newText = '<p>With image</p>';
-    expect(await component.add()).toBeTrue();
-    expect(rpc.addAnnualFragment$.calls.mostRecent().args[0].imageId).toBe(34);
+    expect(await component.add()).toBe(true);
+    expect(vi.mocked(rpc.addAnnualFragment$).mock.lastCall![0].imageId).toBe(34);
     expect(component.newImageId).toBeNull();
     expect(component.newImageLabel).toBe('');
   });
@@ -394,9 +394,9 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(component.editImageId).toBe(5);
     component.clearEditImage();
     expect(component.editImageLinkUrl).toBe('');
-    expect(await component.save(item)).toBeTrue();
+    expect(await component.save(item)).toBe(true);
     expect(rpc.updateFragmentContent$).toHaveBeenCalledTimes(1);
-    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1]).toEqual({ imageId: null });
+    expect(vi.mocked(rpc.updateFragmentContent$).mock.lastCall![1]).toEqual({ imageId: null });
     expect(rpc.updateImageLink$).not.toHaveBeenCalled();
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
   });
@@ -413,8 +413,8 @@ describe('AnnualEditorComponent (0054)', () => {
     expect(component.editImageId).toBe(9);
     expect(component.editImageLabel).toBe('images/p.png');
     component.editImageLinkUrl = 'https://example.test/a';
-    expect(await component.save(item)).toBeTrue();
-    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1])
+    expect(await component.save(item)).toBe(true);
+    expect(vi.mocked(rpc.updateFragmentContent$).mock.lastCall![1])
       .toEqual({ imageId: 9, link: { set: 'https://example.test/a' } });
   });
 
@@ -423,8 +423,8 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment({ imageId: 5, imageLinkUrl: 'https://example.test/old' });
     await component.beginEdit(item);
     component.editImageLinkUrl = '';
-    expect(await component.save(item)).toBeTrue();
-    expect(rpc.updateFragmentContent$.calls.mostRecent().args[1]).toEqual({ link: { clear: true } });
+    expect(await component.save(item)).toBe(true);
+    expect(vi.mocked(rpc.updateFragmentContent$).mock.lastCall![1]).toEqual({ link: { clear: true } });
   });
 
   it('does not move a new annual draft to another inferred year', () => {
@@ -440,12 +440,12 @@ describe('AnnualEditorComponent (0054)', () => {
     const coordinator = new EditorSignOutService();
     const { component, rpc } = fixture(coordinator);
     component.newText = '<p>Draft</p>';
-    const end = jasmine.createSpy('end');
-    await expectAsync(coordinator.signOut(async () => {
+    const end = vi.fn().mockName('end');
+    await expect(coordinator.signOut(async () => {
       component.diaryId = 2;
       component.ngOnChanges({ diaryId: { previousValue: 1, currentValue: 2, firstChange: false, isFirstChange: () => false } });
       return 'save';
-    }, end)).toBeRejected();
+    }, end)).rejects.toThrow();
     expect(component.year).toBe(1830);
     expect(component.newText).toBe('<p>Draft</p>');
     expect(rpc.addAnnualFragment$).not.toHaveBeenCalled();
@@ -461,30 +461,30 @@ describe('AnnualEditorComponent (0054)', () => {
     (component as any).acceptGroup([], 1830, 'PREAMBLE');
     expect(component.fragments.map(f => f.id)).toEqual([item.id]);
     expect(component.editText).toBe('<p>Draft</p>');
-    expect(await component.save(item)).toBeFalse();
+    expect(await component.save(item)).toBe(false);
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
   });
 
   // 0069-FEAT: lock refresh while editing, and re-take before saving
   it('refreshes the annual edit lock only after the edit changes (0069 E1)', async () => {
-    jasmine.clock().install();
+    vi.useFakeTimers();
     try {
       const { component, locks } = fixture();
       await component.beginEdit(fragment());
       expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(1);
-      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      vi.advanceTimersByTime(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
       expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(1);
       component.editText = '<p>Changed</p>';
-      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      vi.advanceTimersByTime(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
       expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
-      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS * 3);
+      vi.advanceTimersByTime(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS * 3);
       expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
       await component.cancel();
       component.editText = '<p>After cancel</p>';
-      jasmine.clock().tick(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
+      vi.advanceTimersByTime(AnnualEditorComponent.LOCK_REFRESH_INTERVAL_MS);
       expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
     } finally {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     }
   });
 
@@ -493,7 +493,7 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment();
     await component.beginEdit(item);
     component.editText = '<p>Edited</p>';
-    expect(await component.save(item)).toBeTrue();
+    expect(await component.save(item)).toBe(true);
     expect(locks.lockFragmentForEdit).toHaveBeenCalledTimes(2);
     expect(rpc.updateFragment$).toHaveBeenCalledTimes(1);
   });
@@ -503,8 +503,8 @@ describe('AnnualEditorComponent (0054)', () => {
     const item = fragment();
     await component.beginEdit(item);
     component.editText = '<p>Edited</p>';
-    locks.lockFragmentForEdit.and.resolveTo(false);
-    expect(await component.save(item)).toBeFalse();
+    locks.lockFragmentForEdit.mockResolvedValue(false);
+    expect(await component.save(item)).toBe(false);
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
     expect(component.editingId).toBe(item.id);
     expect(component.editText).toBe('<p>Edited</p>');
@@ -531,19 +531,19 @@ describe('AnnualEditorComponent (0054)', () => {
     const other = fixture(undefined, drafts).component;
     other.placement = 'EPILOGUE';
     await loadGroup(other);
-    expect(other.hasNewDraft()).toBeFalse();
+    expect(other.hasNewDraft()).toBe(false);
 
     const { component, rpc } = fixture(undefined, drafts);
     await loadGroup(component);
     expect(component.newText).toBe('<p>Not yet added</p>');
     expect(component.newImageId).toBe(90);
     expect(component.newImageLinkUrl).toBe('https://example.test');
-    expect(component.newDraftRestored).toBeTrue();
+    expect(component.newDraftRestored).toBe(true);
 
-    expect(await component.add()).toBeTrue();
+    expect(await component.add()).toBe(true);
     expect(rpc.addAnnualFragment$).toHaveBeenCalled();
     expect(drafts.get(7, 'annual', '1/1830/PREAMBLE/new')).toBeNull();
-    expect(component.newDraftRestored).toBeFalse();
+    expect(component.newDraftRestored).toBe(false);
   });
 
   it('forgets a discarded new annual draft (0070)', () => {
@@ -568,18 +568,18 @@ describe('AnnualEditorComponent (0054)', () => {
     await editLeftInTab(drafts);
     const { component, rpc, locks } = fixture(undefined, drafts, [fragment()]);
     await loadGroup(component);
-    expect(component.storedEditIds.has(54)).toBeTrue();
+    expect(component.storedEditIds.has(54)).toBe(true);
     expect(locks.lockFragmentForEdit).not.toHaveBeenCalled(); // nothing locked just by loading
 
     await component.resumeStoredEdit(component.fragments[0]);
     expect(component.editingId).toBe(54);
     expect(component.editText).toBe('<p>Unsaved edit</p>');
-    expect(component.contextConflict).toBeFalse();
+    expect(component.contextConflict).toBe(false);
 
-    expect(await component.save(component.fragments[0])).toBeTrue();
-    expect(rpc.updateFragment$.calls.mostRecent().args[0].text).toBe('<p>Unsaved edit</p>');
+    expect(await component.save(component.fragments[0])).toBe(true);
+    expect(vi.mocked(rpc.updateFragment$).mock.lastCall![0].text).toBe('<p>Unsaved edit</p>');
     expect(drafts.get(7, 'annual', 'edit/54')).toBeNull();
-    expect(component.storedEditIds.has(54)).toBeFalse();
+    expect(component.storedEditIds.has(54)).toBe(false);
   });
 
   it('shows an annual edit from an older version as a conflict and never saves it (0070)', async () => {
@@ -589,8 +589,8 @@ describe('AnnualEditorComponent (0054)', () => {
     await loadGroup(component);
     await component.resumeStoredEdit(component.fragments[0]);
     expect(component.editText).toBe('<p>Unsaved edit</p>');
-    expect(component.contextConflict).toBeTrue();
-    expect(await component.save(component.fragments[0])).toBeFalse();
+    expect(component.contextConflict).toBe(true);
+    expect(await component.save(component.fragments[0])).toBe(false);
     expect(rpc.updateFragment$).not.toHaveBeenCalled();
 
     await component.cancel(); // Cancel discards the edit
@@ -603,7 +603,7 @@ describe('AnnualEditorComponent (0054)', () => {
     const { component } = fixture(undefined, drafts, [fragment()]);
     await loadGroup(component);
     component.discardStoredEdit(component.fragments[0]);
-    expect(component.storedEditIds.has(54)).toBeFalse();
+    expect(component.storedEditIds.has(54)).toBe(false);
     expect(drafts.get(7, 'annual', 'edit/54')).toBeNull();
   });
 
