@@ -163,6 +163,27 @@ describe('ModelContext Fragment-to-Marquee synchronization lifecycle', () => {
     expect(selectedMarqueeId).toBeNull();
     subscription.unsubscribe();
   });
+
+  it('0102: gives the selected fragment its own marquee whatever marquee was selected first', async () => {
+    const { context, liveObjectService, liveObjectListService } = createContext();
+    const seen: Array<number | null> = [];
+    const subscription = context.selectedFragmentMarquee$.subscribe(m => seen.push(m ? m.id : null));
+
+    context.setDiaryId(1);
+    context.setPageId(20);
+    context.setMarqueeId(999); // e.g. a marquee click selects the marquee before the fragment
+    context.setFragmentId(10);
+    await settleSubscriptions();
+    liveObjectListService.emit(['diaries/diaries/1/20/+'], [marquee]);
+    liveObjectService.emit('diaries/fragments/10', marqueeFragment);
+    expect(seen.at(-1)).toBe(30);
+
+    context.setFragmentId(11);
+    await settleSubscriptions();
+    liveObjectService.emit('diaries/fragments/11', imageFragment);
+    expect(seen.at(-1)).toBeNull();
+    subscription.unsubscribe();
+  });
 });
 
 

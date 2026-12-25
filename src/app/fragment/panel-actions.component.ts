@@ -5,12 +5,11 @@ import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { asapScheduler, combineLatest, distinctUntilChanged, map, Observable, observeOn, startWith } from 'rxjs';
 
-import { Fragment, hasAuthoritativePage } from '../model/fragment';
-import { Marquee } from '../model/marquee';
 import { ModelContext } from '../model/model-context';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { ImageFragmentReferenceComponent } from './image-fragment-reference.component';
+import { canAddMarquee, canRemoveMarquee, SourceSelection } from './source-action-rules';
 
 /*
  * 0085-FEAT E5 (owner 2026-12-22): the page actions live on the panel they act on, so in the narrow
@@ -30,13 +29,6 @@ function registerIcons(registry: MatIconRegistry, sanitizer: DomSanitizer): void
   for (const [name, url] of ICONS) {
     registry.addSvgIcon(name, sanitizer.bypassSecurityTrustResourceUrl(url));
   }
-}
-
-function hasConsistentMarquee(fragment: Fragment | null, marquee: Marquee | null): boolean {
-  return hasAuthoritativePage(fragment) &&
-    !!marquee &&
-    marquee.fragmentId === fragment.id &&
-    marquee.pageId === fragment.pageId;
 }
 
 const PANEL_ACTION_STYLES = `
@@ -109,24 +101,18 @@ export class SourceActionsComponent {
     this.hasSelectedPage$ = modelContext.hasSelectedPage$.pipe(startWith(false), observeOn(asapScheduler));
     this.editMarqueeMode$ = modelContext.editMarqueeMode$.pipe(startWith(false), observeOn(asapScheduler));
 
-    const relationship$ = combineLatest([
+    // 0102-DEF: the same rules as the click handlers, from the selected fragment's own marquee.
+    const selection$: Observable<SourceSelection> = combineLatest([
       modelContext.selectedFragment$.pipe(startWith(null)),
       modelContext.selectedPage$.pipe(startWith(null)),
-      modelContext.selectedMarquee$.pipe(startWith(null))
-    ]).pipe(
-      map(([fragment, page, marquee]) => {
-        const applies = hasAuthoritativePage(fragment) && page?.id === fragment.pageId;
-        return { applies, consistent: hasConsistentMarquee(fragment, marquee) };
-      })
-    );
+      modelContext.selectedFragmentMarquee$.pipe(startWith(null))
+    ]).pipe(map(([fragment, page, fragmentMarquee]) => ({ fragment, page, fragmentMarquee })));
 
-    this.canCreateMarquee$ = relationship$.pipe(
-      map(({ applies, consistent }) => applies && !consistent),
-      distinctUntilChanged(), startWith(false), observeOn(asapScheduler)
+    this.canCreateMarquee$ = selection$.pipe(
+      map(canAddMarquee), distinctUntilChanged(), startWith(false), observeOn(asapScheduler)
     );
-    this.canEditMarquee$ = relationship$.pipe(
-      map(({ applies, consistent }) => applies && consistent),
-      distinctUntilChanged(), startWith(false), observeOn(asapScheduler)
+    this.canEditMarquee$ = selection$.pipe(
+      map(canRemoveMarquee), distinctUntilChanged(), startWith(false), observeOn(asapScheduler)
     );
   }
 

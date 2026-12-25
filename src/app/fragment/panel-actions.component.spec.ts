@@ -24,6 +24,7 @@ describe('Panel actions (0085 E5)', () => {
     selectedPage$,
     selectedFragment$,
     selectedMarquee$,
+    selectedFragmentMarquee$: selectedMarquee$,
     editMarqueeMode$: new BehaviorSubject(false)
   };
   let commands: FragmentCommand[];
@@ -65,6 +66,20 @@ describe('Panel actions (0085 E5)', () => {
       expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
       expect(button(fixture, 'Move or resize selected marquee')).not.toBeNull();
       expect(button(fixture, 'Delete marquee from selected fragment')).not.toBeNull();
+    });
+
+    it('0102: keeps Move/Delete when another marquee is selected but the fragment has its own', async () => {
+      // A marquee click selects the marquee before the fragment; the buttons follow the fragment's own marquee.
+      const ctx = modelContext as any;
+      const original = ctx.selectedMarquee$;
+      ctx.selectedMarquee$ = new BehaviorSubject<any>({ id: 99, fragmentId: 98, pageId: 22 });
+      try {
+        const fixture = await render(SourceActionsComponent);
+        expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
+        expect(button(fixture, 'Delete marquee from selected fragment')).not.toBeNull();
+      } finally {
+        ctx.selectedMarquee$ = original;
+      }
     });
 
     it('shows only add marquee for an IMAGE fragment without a linked region', async () => {

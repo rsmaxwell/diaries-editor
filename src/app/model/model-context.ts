@@ -70,6 +70,17 @@ export class ModelContext {
   private marqueeCache = new Map<number, Marquee>(); // not a global mqrquee cache, but a current-page marquee cache
 
   selectedMarquee$: Observable<Marquee | null>;
+
+  /**
+   * 0102-DEF: the selected fragment's own marquee on the current page (or null), found in the page's
+   * marquees by the root synchronizer below. Unlike selectedMarquee$ it does not depend on the order in
+   * which the fragment and marquee selections arrive, so actions offered from it do not flicker.
+   */
+  private readonly selectedFragmentMarqueeSubject = new BehaviorSubject<Marquee | null>(null);
+  readonly selectedFragmentMarquee$: Observable<Marquee | null> = this.selectedFragmentMarqueeSubject.pipe(
+    distinctUntilChanged((a, b) => a === b || (!!a && !!b && a.id === b.id && a.version === b.version
+      && a.fragmentId === b.fragmentId && a.pageId === b.pageId))
+  );
   selectedFragment$: Observable<Fragment | null>;
   selectedImage$: Observable<CatalogueImage | null>;
   selectedPage$: Observable<Page>;
@@ -163,11 +174,8 @@ export class ModelContext {
     combineLatest([this.selectedFragment$, this.marquees$])
       .pipe(
         map(([fragment, marquees]) => {
-          if (!hasAuthoritativePage(fragment)) {
-            return null;
-          }
-
-          const m = matchingMarqueeForFragment(fragment, marquees);
+          const m = hasAuthoritativePage(fragment) ? matchingMarqueeForFragment(fragment, marquees) : null;
+          this.selectedFragmentMarqueeSubject.next(m);
           return m ? m.id : null;
         }),
         distinctUntilChanged()

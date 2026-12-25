@@ -80,6 +80,7 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
       selectedFragment$,
       selectedPage$,
       selectedMarquee$,
+      selectedFragmentMarquee$: selectedMarquee$,
       toggleEditMarqueeMode: vi.fn().mockName('toggleEditMarqueeMode')
     };
     const rpcService = { updateImageReference$: vi.fn().mockName('updateImageReference$') };

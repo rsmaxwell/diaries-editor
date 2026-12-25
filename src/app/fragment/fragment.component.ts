@@ -25,6 +25,7 @@ function isFragment(fragment: Fragment | null | undefined): fragment is Fragment
   return !!fragment;
 }
 import { canAddImageFragment, nextFragmentSequence } from './image-fragment-authoring';
+import { marqueeOfSelectedFragment } from './source-action-rules';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
@@ -729,7 +730,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   async onShowOnSourcePageClick(): Promise<void> {
     const [fragment, page, diary, marquee] = await firstValueFrom(combineLatest([
       this.modelContext.selectedFragment$, this.modelContext.selectedPage$,
-      this.modelContext.selectedDiary$, this.modelContext.selectedMarquee$
+      this.modelContext.selectedDiary$, this.modelContext.selectedFragmentMarquee$
     ]).pipe(take(1)));
     if (!isFragment(fragment) || !hasAuthoritativePage(fragment) ||
         page?.id !== fragment.pageId || diary?.id !== page.diaryId) return;
@@ -810,7 +811,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     const [fragment, page, marquee] = await firstValueFrom(combineLatest([
       this.modelContext.selectedFragment$,
       this.modelContext.selectedPage$,
-      this.modelContext.selectedMarquee$
+      this.modelContext.selectedFragmentMarquee$
     ]).pipe(take(1)));
 
     if (!this.isConsistentMarquee(fragment, page, marquee)) {
@@ -828,7 +829,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         this.modelContext.selectedFragment$,
         this.modelContext.selectedPage$,
         this.modelContext.selectedDiary$,
-        this.modelContext.selectedMarquee$
+        this.modelContext.selectedFragmentMarquee$
       ]).pipe(take(1))
     );
 
@@ -914,7 +915,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         this.modelContext.selectedFragment$,
         this.modelContext.selectedPage$,
         this.modelContext.selectedDiary$,
-        this.modelContext.selectedMarquee$
+        this.modelContext.selectedFragmentMarquee$
       ]).pipe(take(1))
     );
 
@@ -1039,13 +1040,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     page: Page | null,
     marquee: Marquee | null
   ): boolean {
-    return isFragment(fragment) &&
-      hasAuthoritativePage(fragment) &&
-      !!page &&
-      !!marquee &&
-      fragment.pageId === page.id &&
-      marquee.pageId === fragment.pageId &&
-      marquee.fragmentId === fragment.id;
+    // 0102-DEF: the same rule as the source panel's buttons (source-action-rules.ts).
+    return isFragment(fragment) && marqueeOfSelectedFragment({ fragment, page, fragmentMarquee: marquee }) !== null;
   }
 
   // ---------------------------------------------------------------------------
