@@ -24,6 +24,8 @@ export interface ImageFragmentReferenceViewModel {
   savedLinkUrl: string | null;
   safeLinkUrl: string | null;
   hasMarquee: boolean;
+  /** 0102-DEF: Show on source page would select the fragment's own marquee, which is not selected now. */
+  canShowOnSourcePage: boolean;
 }
 
 @Component({
@@ -83,13 +85,14 @@ export class ImageFragmentReferenceComponent {
       modelContext.selectedFragment$.pipe(startWith(null)),
       modelContext.selectedImage$.pipe(startWith(null)),
       modelContext.selectedMarquee$.pipe(startWith(null)),
+      (modelContext.selectedFragmentMarquee$ ?? of(null)).pipe(startWith(null)),
       runtimeConfig$,
       actionState.canSelectOrReplaceImage$.pipe(startWith(false)),
       actionState.canClearImage$.pipe(startWith(false)),
       actionState.imageMutationInFlight$.pipe(startWith(false))
     ]).pipe(
-      map(([fragment, image, marquee, config, canSelectOrReplace, canClear, mutationInFlight]) =>
-        this.toViewModel(fragment, image, marquee, config, canSelectOrReplace, canClear, mutationInFlight)
+      map(([fragment, image, marquee, fragmentMarquee, config, canSelectOrReplace, canClear, mutationInFlight]) =>
+        this.toViewModel(fragment, image, marquee, fragmentMarquee, config, canSelectOrReplace, canClear, mutationInFlight)
       ),
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       shareReplay({ bufferSize: 1, refCount: true })
@@ -100,6 +103,7 @@ export class ImageFragmentReferenceComponent {
     fragment: Fragment | null,
     image: CatalogueImage | null,
     marquee: Marquee | null,
+    fragmentMarquee: Marquee | null,
     config: Awaited<ReturnType<ConfigService['getConfig']>> | null,
     canSelectOrReplace: boolean,
     canClear: boolean,
@@ -144,7 +148,9 @@ export class ImageFragmentReferenceComponent {
       savedLinkUrl,
       safeLinkUrl: safeImageLinkUrl(savedLinkUrl),
       hasMarquee: marquee != null && marquee.fragmentId === fragment.id &&
-        marquee.pageId === fragment.pageId
+        marquee.pageId === fragment.pageId,
+      canShowOnSourcePage: fragmentMarquee != null && fragmentMarquee.fragmentId === fragment.id &&
+        fragmentMarquee.pageId === fragment.pageId && marquee?.id !== fragmentMarquee.id
     };
   }
 }

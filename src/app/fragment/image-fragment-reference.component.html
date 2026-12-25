@@ -70,13 +70,14 @@
             <button type="button" class="primary" [disabled]="vm.mutationInFlight || !linkDraftValid || !linkDraftChanged"
             (click)="saveLink()">Save link</button>
           }
-          @if (vm.imageId != null) {
-            <button type="button" [disabled]="vm.mutationInFlight || !vm.savedLinkUrl"
+          <!-- 0102-DEF: actions that cannot apply are hidden; disabled only while an edit is in flight. -->
+          @if (vm.imageId != null && vm.savedLinkUrl) {
+            <button type="button" [disabled]="vm.mutationInFlight"
             (click)="clearImageLink.emit()">Clear link</button>
           }
-          <button type="button" (click)="showOnSourcePage.emit()">
-            Show on source page{{ vm.hasMarquee ? ' (highlight selection)' : '' }}
-          </button>
+          @if (vm.canShowOnSourcePage) {
+            <button type="button" (click)="showOnSourcePage.emit()">Show on source page</button>
+          }
         </div>
       </div>
       <p class="retention-note">
@@ -93,15 +94,17 @@
           (click)="selectImage.emit()">
           Select/replace Image
         </button>
-        <button
-          type="button"
-          aria-label="Clear the Image from the selected fragment"
-          [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
-          [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Clear the Image reference without deleting the catalogued Image'"
-          [disabled]="!vm.canClear"
-          (click)="clearImage.emit()">
-          Clear Image
-        </button>
+        @if (vm.hasImageReference) {
+          <button
+            type="button"
+            aria-label="Clear the Image from the selected fragment"
+            [attr.aria-busy]="vm.mutationInFlight ? 'true' : null"
+            [title]="vm.mutationInFlight ? 'Image reference edit in progress' : 'Clear the Image reference without deleting the catalogued Image'"
+            [disabled]="!vm.canClear"
+            (click)="clearImage.emit()">
+            Clear Image
+          </button>
+        }
         @if (vm.mutationInFlight) {
           <span class="visually-hidden" role="status" aria-live="polite">
             Image reference edit in progress

@@ -29,6 +29,7 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
   const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);
   const selectedImage$ = new BehaviorSubject<CatalogueImage | null>(image);
   const selectedMarquee$ = new BehaviorSubject<any>(null);
+  const selectedFragmentMarquee$ = new BehaviorSubject<any>(null);
   const canSelectOrReplaceImage$ = new BehaviorSubject(true);
   const canClearImage$ = new BehaviorSubject(true);
   const imageMutationInFlight$ = new BehaviorSubject(false);
@@ -37,7 +38,7 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
     await TestBed.configureTestingModule({
       imports: [ImageFragmentReferenceComponent],
       providers: [
-        { provide: ModelContext, useValue: { selectedFragment$, selectedImage$, selectedMarquee$ } },
+        { provide: ModelContext, useValue: { selectedFragment$, selectedImage$, selectedMarquee$, selectedFragmentMarquee$ } },
         { provide: ConfigService, useValue: { getConfig: () => Promise.resolve({ baseUrl: 'http://localhost', files: 'files' }) } },
         {
           provide: ImageFragmentActionStateService,
@@ -59,7 +60,39 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
     expect(buttons.every(button => Boolean(button.getAttribute('title')))).toBe(true);
     expect(fixture.nativeElement.querySelector('label[for="image-fragment-link-url"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[type="url"]')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Show on source page');
+  });
+
+  async function refresh(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('0102: hides Clear Image without an Image, Clear link without a saved link, and Show on source page when it would do nothing', async () => {
+    const text = () => fixture.nativeElement.textContent as string;
+    expect(text()).not.toContain('Clear link');
+    expect(text()).not.toContain('Show on source page');
+
+    selectedFragment$.next({ ...fragment, imageLinkUrl: 'https://example.test/' });
+    await refresh();
+    expect(text()).toContain('Clear link');
+
+    selectedFragmentMarquee$.next({ id: 46, fragmentId: 84, pageId: 22 });
+    await refresh();
+    expect(text(), 'own marquee not selected').toContain('Show on source page');
+    selectedMarquee$.next({ id: 46, fragmentId: 84, pageId: 22 });
+    await refresh();
+    expect(text(), 'own marquee already selected').not.toContain('Show on source page');
+
+    selectedFragment$.next({ ...fragment, imageId: null });
+    selectedImage$.next(null);
+    await refresh();
+    expect(fixture.nativeElement.querySelector('[aria-label="Clear the Image from the selected fragment"]')).toBeNull();
+
+    selectedFragment$.next(fragment);
+    selectedImage$.next(image);
+    selectedMarquee$.next(null);
+    selectedFragmentMarquee$.next(null);
   });
 
   it('offers the link only when the fragment has an Image (0093-CHG)', async () => {
@@ -71,7 +104,6 @@ describe('ImageFragmentReferenceComponent accessibility/action state', () => {
     expect(fixture.nativeElement.querySelector('input[type="url"]')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Save link');
     expect(fixture.nativeElement.textContent).not.toContain('Clear link');
-    expect(fixture.nativeElement.textContent).toContain('Show on source page');
     selectedFragment$.next(fragment);
     selectedImage$.next(image);
   });

@@ -129,6 +129,17 @@ describe('PageheaderComponent', () => {
     expect(texts.some(t => /Files/.test(t))).toBe(true);
   });
 
+  it('0102: offers Upload image only once a diary is selected', async () => {
+    modelContext.selectedDiary$.next(null);
+    fixture.detectChanges();
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const menu = await loader.getHarness(MatMenuHarness);
+    await menu.open();
+    const texts = await Promise.all((await menu.getItems()).map(item => item.getText()));
+    expect(texts.some(t => /Upload image/.test(t))).toBe(false);
+    expect(texts.some(t => /Files/.test(t))).toBe(true);
+  });
+
   it('uploads to the original diary folder and opens it after success, preserving fragment selection', () => {
     const rpc = TestBed.inject(RpcService);
     const uploaded = new Subject<any>();

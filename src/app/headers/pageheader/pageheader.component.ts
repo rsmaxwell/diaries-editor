@@ -76,12 +76,15 @@ export class PageheaderComponent implements OnInit, OnDestroy, OnChanges {
   aboutData: AboutDialogData = { diaryName: null, pageName: null };
 
   private buildMenuItems(): MenuDiscItem[] {
-    return [
-      { label: 'Upload image', svgIcon: 'upload', ariaLabel: 'Upload file', title: 'Upload an image to this diary',
-        disabled: !this.diary?.name?.trim(), action: () => this.onUploadClick() },
-      { label: 'Files', svgIcon: 'files', ariaLabel: 'List files', title: "List this diary's files",
-        action: () => this.onListFilesClick() }
-    ];
+    // 0102-DEF: Upload is offered only once a diary is selected (hidden, not disabled).
+    const items: MenuDiscItem[] = [];
+    if (this.diary?.name?.trim()) {
+      items.push({ label: 'Upload image', svgIcon: 'upload', ariaLabel: 'Upload file', title: 'Upload an image to this diary',
+        action: () => this.onUploadClick() });
+    }
+    items.push({ label: 'Files', svgIcon: 'files', ariaLabel: 'List files', title: "List this diary's files",
+      action: () => this.onListFilesClick() });
+    return items;
   }
 
   private refreshMenu(): void {
