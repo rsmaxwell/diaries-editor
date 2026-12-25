@@ -1,9 +1,6 @@
 import { BehaviorSubject, of } from 'rxjs';
 
-import { AddFragmentRequest, Fragment } from '../model/fragment';
-import { Marquee } from '../model/marquee';
-import { Rectangle } from '../utilities/rectangle';
-import { FragmentComponent } from './fragment.component';
+import { Fragment } from '../model/fragment';
 import { ImageViewerComponent } from './image-viewer/image-viewer.component';
 
 describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
@@ -20,89 +17,8 @@ describe('MARQUEE Fragment compatibility after Fragment authoring', () => {
     text: 'Marquee transcription'
   };
 
-  const marquee = new Marquee(44, 2, 33, 22, new Rectangle(100, 120, 500, 400));
-
-  it('keeps existing MARQUEE creation on addFragment with no Image identity fields', async () => {
-    const created: Fragment = {
-      ...fragment,
-      id: 34,
-      marqueeId: 45,
-      sequence: 2000,
-      version: 0,
-      text: ''
-    };
-    const rpcService = {
-      addFragment$: vi.fn().mockName('addFragment$').mockReturnValue(of(created))
-    };
-    const modelContext = {
-      selectedFragment$: new BehaviorSubject<Fragment | null>(fragment),
-      fragments$: new BehaviorSubject<Fragment[]>([fragment]),
-      setFragmentId: vi.fn().mockName('setFragmentId'),
-      setMarqueeId: vi.fn().mockName('setMarqueeId')
-    };
-    const router = { navigate: vi.fn().mockName('navigate'), url: '/diary/11/22/33' };
-    const alertService = { info: vi.fn().mockName('info'), error: vi.fn().mockName('error') };
-
-    const component = new ImageViewerComponent(
-      router as any,
-      rpcService as any,
-      alertService as any,
-      {} as any,
-      modelContext as any,
-      {} as any,
-      {} as any
-    );
-    (component as any).diary = { id: 11 };
-    (component as any).page = { id: 22, width: 1000, height: 1500 };
-
-    (component as any).onAddButtonClick();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(rpcService.addFragment$).toHaveBeenCalledTimes(1);
-    const request = vi.mocked(rpcService.addFragment$).mock.lastCall![0] as AddFragmentRequest;
-    expect(request.pageId).toBe(22);
-    expect(request.year).toBe(1830);
-    expect(request.month).toBe(2);
-    expect(request.day).toBe(3);
-    expect(request.sequence).toBe(2000);
-    expect(Object.hasOwn(request, 'imageId')).toBe(false);
-    expect(Object.hasOwn(request, 'type')).toBe(false);
-    expect(modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(34);
-    expect(modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(45);
-  });
-
-  it('keeps existing MARQUEE edit selection on marquee mode and never invokes Image-reference mutation', async () => {
-    const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);
-    const selectedPage$ = new BehaviorSubject<any>({ id: 22, diaryId: 11 });
-    const selectedMarquee$ = new BehaviorSubject<Marquee | null>(marquee);
-    const modelContext = {
-      selectedFragment$,
-      selectedPage$,
-      selectedMarquee$,
-      selectedFragmentMarquee$: selectedMarquee$,
-      toggleEditMarqueeMode: vi.fn().mockName('toggleEditMarqueeMode')
-    };
-    const rpcService = { updateImageReference$: vi.fn().mockName('updateImageReference$') };
-
-    const component = new FragmentComponent(
-      { snapshot: { paramMap: { get: () => null } } } as any,
-      { navigate: vi.fn().mockName('navigate') } as any,
-      {} as any,
-      {} as any,
-      modelContext as any,
-      {} as any,
-      rpcService as any,
-      { error: vi.fn().mockName('error') } as any,
-      {} as any,
-      {} as any
-    );
-
-    await component.onEditMarqueeClick();
-
-    expect(modelContext.toggleEditMarqueeMode).toHaveBeenCalledTimes(1);
-    expect(rpcService.updateImageReference$).not.toHaveBeenCalled();
-  });
+  // 0102-DEF: creation (now the merged Add fragment, with a default marquee and no Image identity fields) is
+  // covered in fragment.component.spec.ts; the Move/resize toggle became the drag mode (model-context.spec.ts).
 
   it('keeps existing MARQUEE Fragment deletion on deleteFragment and never cascades to deleteImage', async () => {
     const selectedFragment$ = new BehaviorSubject<Fragment | null>(fragment);

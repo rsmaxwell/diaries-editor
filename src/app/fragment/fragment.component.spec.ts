@@ -108,7 +108,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
       { navigate: vi.fn().mockName('navigate') } as any,
       TestBed.inject(ApplicationRef),
       TestBed.inject(EnvironmentInjector),
-      {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
+      { setSwipeAvailable: vi.fn().mockName('setSwipeAvailable') } as any, {} as any, {} as any, {} as any, {} as any, {} as any
     );
     component.layoutContainer = new ElementRef(host);
 
@@ -267,7 +267,7 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     expect(activePanel(), 'a mouse drag on text selects; it is not a swipe').toBe('Dayview');
   });
 
-  it('changes panel with a swipe on the source image only while it is at Fit page (0085)', () => {
+  it('changes panel with a swipe on the source image only in Swipe mode (0085, 0102)', () => {
     component.ngAfterViewInit();
     cross(true);
     const viewer = document.createElement('app-image-viewer');
@@ -276,11 +276,11 @@ describe('FragmentComponent crossing the editor breakpoint (0085)', () => {
     (host.querySelector('app-panel-stub p') as HTMLElement).appendChild(viewer);
 
     swipeOn(svg, -120);
-    expect(activePanel(), 'zoomed or panned image: a drag pans').toBe('ImageViewer');
+    expect(activePanel(), 'Image or Marquee mode: a drag does not change panel').toBe('ImageViewer');
 
-    viewer.setAttribute('data-at-fit', 'true');
+    viewer.setAttribute('data-swipe', 'true');
     swipeOn(svg, -120);
-    expect(activePanel(), 'image at Fit page: a swipe changes panel').toBe('TextPanel');
+    expect(activePanel(), 'Swipe mode: a swipe changes panel').toBe('TextPanel');
   });
 
   it('uses no tab bar in the compact layout configuration (0085)', () => {
@@ -332,8 +332,8 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
       {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any
     );
     const methods = [
-      'onAddButtonClick', 'onDeleteButtonClick', 'onAddFragmentClick', 'onCreateMarqueeClick',
-      'onEditMarqueeClick', 'onDeleteMarqueeClick', 'onSelectImageForFragmentClick',
+      'onDeleteButtonClick', 'onAddFragmentClick', 'onCreateMarqueeClick',
+      'onDeleteMarqueeClick', 'onSelectImageForFragmentClick',
       'onClearImageForFragmentClick', 'onSetImageLinkClick', 'onClearImageLinkClick', 'onShowOnSourcePageClick'
     ];
     const spies = Object.fromEntries(methods.map(m => [m, vi.spyOn(component as any, m).mockResolvedValue(undefined)]));
@@ -341,9 +341,7 @@ describe('FragmentComponent panel actions (0085 E5)', () => {
 
     await run({ kind: 'add' });
     await run({ kind: 'delete' });
-    await run({ kind: 'addFragment' });
     await run({ kind: 'createMarquee' });
-    await run({ kind: 'editMarquee' });
     await run({ kind: 'deleteMarquee' });
     await run({ kind: 'selectImage' });
     await run({ kind: 'clearImage' });
@@ -397,7 +395,7 @@ describe('FragmentComponent previous/next fragment and page (0085)', () => {
   });
 });
 
-describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
+describe('FragmentComponent Add fragment workflow (0093-CHG, merged in 0102-DEF)', () => {
   const sourceFragment: Fragment = {
     id: 33,
     pageId: 22,
@@ -422,8 +420,8 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
   const createdFragment: Fragment = {
     id: 84,
     pageId: 22,
-    imageId: 101,
-    marqueeId: null,
+    imageId: null,
+    marqueeId: 45,
     year: 1830,
     month: 2,
     day: 3,
@@ -500,22 +498,45 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
     };
   }
 
-  it('creates a fragment without a Marquee after the source Fragment and navigates to the reply', async () => {
+  it('creates a fragment with a default Marquee after the selected fragment and navigates to the reply', async () => {
     const h = createHarness();
-    h.rpcService.addFragment$.mockReturnValue(of({ ...createdFragment, imageId: null }));
     await h.component.onAddFragmentClick();
 
     expect(h.dialog.open).not.toHaveBeenCalled();
     expect(h.rpcService.addFragment$).toHaveBeenCalledTimes(1);
     const request = vi.mocked(h.rpcService.addFragment$).mock.lastCall![0] as AddFragmentRequest;
-    expect(request).toEqual(AddFragmentRequest.withoutMarquee(22, 1830, 2, 3, 1500, ''));
-    expect(JSON.parse(JSON.stringify(request))).toEqual({ pageId: 22, year: 1830, month: 2, day: 3, sequence: 1500, text: '' });
+    expect(JSON.parse(JSON.stringify(request))).toEqual({
+      pageId: 22, year: 1830, month: 2, day: 3, sequence: 1500, text: '',
+      x: 200, y: 300, width: 600, height: 900
+    });
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     expect(h.modelContext.setPageId).toHaveBeenCalledExactlyOnceWith(22);
     expect(h.modelContext.setFragmentId).toHaveBeenCalledExactlyOnceWith(84);
-    expect(h.modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(null);
+    expect(h.modelContext.setMarqueeId).toHaveBeenCalledExactlyOnceWith(45);
     expect(h.router.navigate).toHaveBeenCalledExactlyOnceWith(['/diary', 11, 22, 84]);
     expect(h.alertService.info).toHaveBeenCalledWith('Fragment 84 added');
+  });
+
+  it('without a selected fragment, creates it dated 0/0/0 (the date field then shows it as invalid)', async () => {
+    const h = createHarness();
+    h.selectedFragment$.next(null);
+    h.fragments$.next([]);
+    await h.component.onAddFragmentClick();
+    const request = vi.mocked(h.rpcService.addFragment$).mock.lastCall![0] as AddFragmentRequest;
+    expect(JSON.parse(JSON.stringify(request))).toEqual({
+      pageId: 22, year: 0, month: 0, day: 0, sequence: 1000, text: '',
+      x: 200, y: 300, width: 600, height: 900
+    });
+  });
+
+  it('reports an incomplete reply (no marquee) without selecting anything', async () => {
+    const h = createHarness();
+    h.rpcService.addFragment$.mockReturnValue(of({ ...createdFragment, marqueeId: null }));
+    await h.component.onAddFragmentClick();
+    expect(h.alertService.error).toHaveBeenCalledWith(
+      'The fragment may have been created, but the reply was incomplete. Refresh before attempting another creation.'
+    );
+    expect(h.modelContext.setFragmentId).not.toHaveBeenCalled();
   });
 
   it('suppresses a duplicate Add fragment click while the RPC is in flight', async () => {
@@ -531,14 +552,12 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
     await first;
   });
 
-  it('warns and sends nothing without a valid page and day', async () => {
+  it('warns and sends nothing without a valid page', async () => {
     const h = createHarness();
     h.selectedPage$.next(null);
     await h.component.onAddFragmentClick();
     expect(h.rpcService.addFragment$).not.toHaveBeenCalled();
-    expect(h.alertService.warning).toHaveBeenCalledWith(
-      'Select a fragment with a valid diary, page and day before adding a fragment.'
-    );
+    expect(h.alertService.warning).toHaveBeenCalledWith('Select a page before adding a fragment.');
   });
 
   it('distinguishes authentication failure from a disabled authoring gate', async () => {
@@ -566,6 +585,49 @@ describe('FragmentComponent Add fragment workflow (0093-CHG)', () => {
     expect(h.alertService.error).toHaveBeenCalledWith(
       'Could not confirm whether the fragment was created. Refresh before retrying.'
     );
+  });
+});
+
+describe('FragmentComponent Remove marquee (0102-DEF)', () => {
+  function harness(answer: boolean) {
+    const fragment = { id: 33, pageId: 22, marqueeId: 44, year: 1830, month: 2, day: 3, sequence: 1000, version: 1 };
+    const modelContext = {
+      selectedFragment$: new BehaviorSubject<any>(fragment),
+      selectedPage$: new BehaviorSubject<any>({ id: 22, diaryId: 11 }),
+      selectedDiary$: new BehaviorSubject<any>({ id: 11 }),
+      selectedFragmentMarquee$: new BehaviorSubject<any>({ id: 44, fragmentId: 33, pageId: 22, version: 2 })
+    };
+    const dialog = { open: vi.fn().mockName('open').mockReturnValue({ closed: of(answer) }) };
+    const fragmentLockService = {
+      lockFragmentForEdit: vi.fn().mockName('lockFragmentForEdit').mockResolvedValue(false),
+      unlockFragmentAfterFailedEdit: vi.fn().mockName('unlockFragmentAfterFailedEdit')
+    };
+    const component = new FragmentComponent(
+      { snapshot: { paramMap: { get: () => null } } } as any,
+      { navigate: vi.fn().mockName('navigate') } as any,
+      {} as any, {} as any,
+      modelContext as any,
+      dialog as any,
+      { deleteMarquee$: vi.fn().mockName('deleteMarquee$') } as any,
+      { info: vi.fn(), error: vi.fn(), warning: vi.fn() } as any,
+      fragmentLockService as any,
+      {} as any
+    );
+    return { component, dialog, fragmentLockService };
+  }
+
+  it('asks first and does nothing when cancelled', async () => {
+    const h = harness(false);
+    await h.component.onDeleteMarqueeClick();
+    expect(h.dialog.open).toHaveBeenCalledTimes(1);
+    expect(h.dialog.open.mock.lastCall![1].data).toEqual({ fragmentId: 33, marqueeId: 44 });
+    expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
+  });
+
+  it('goes on to lock the fragment when confirmed', async () => {
+    const h = harness(true);
+    await h.component.onDeleteMarqueeClick();
+    expect(h.fragmentLockService.lockFragmentForEdit).toHaveBeenCalledExactlyOnceWith(33);
   });
 });
 

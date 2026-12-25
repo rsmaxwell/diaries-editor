@@ -187,6 +187,81 @@ describe('ModelContext Fragment-to-Marquee synchronization lifecycle', () => {
 });
 
 
+// 0102-DEF: the source toolbar's drag mode (owner decisions 2026-12-25).
+describe('ModelContext drag mode (0102)', () => {
+  const context = () => new ModelContext(
+    { getConnection: () => Promise.resolve({}) } as any,
+    new FakeLiveObjectListService() as any,
+    new FakeLiveObjectService() as any
+  );
+
+  it('starts in Image and cycles Image <-> Marquee in the wide layout (Marquee only when available)', () => {
+    const c = context();
+    expect(c.dragMode).toBe('image');
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('marquee');
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('image');
+    c.cycleDragMode(false);
+    expect(c.dragMode).toBe('image');
+  });
+
+  it('defaults to Swipe in the pager and follows the zoom until the user chooses a mode', () => {
+    const c = context();
+    c.setSwipeAvailable(true);
+    expect(c.dragMode).toBe('swipe');
+    c.followZoom(false);
+    expect(c.dragMode).toBe('image');
+    c.followZoom(true);
+    expect(c.dragMode).toBe('swipe');
+
+    c.cycleDragMode(true); // the user chooses Image
+    expect(c.dragMode).toBe('image');
+    c.followZoom(true);
+    expect(c.dragMode).toBe('image');
+  });
+
+  it('cycles Swipe -> Image -> Marquee in the pager and drops Swipe on leaving it', () => {
+    const c = context();
+    c.setSwipeAvailable(true);
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('image');
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('marquee');
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('swipe');
+    c.setSwipeAvailable(false);
+    expect(c.dragMode).toBe('image');
+  });
+
+  it('leaves Marquee mode (only) on a new selection', () => {
+    const c = context();
+    c.setFragmentId(10);
+    c.cycleDragMode(true);
+    expect(c.dragMode).toBe('marquee');
+    c.setFragmentId(10);
+    expect(c.dragMode).toBe('marquee');
+    c.setFragmentId(11);
+    expect(c.dragMode).toBe('image');
+
+    c.setSwipeAvailable(true);
+    c.cycleDragMode(true); // image -> marquee
+    c.cycleDragMode(true); // marquee -> swipe
+    c.setFragmentId(12);
+    expect(c.dragMode).toBe('swipe');
+  });
+
+  it('keeps editMarqueeMode$ in step with the drag mode', () => {
+    const c = context();
+    const seen: boolean[] = [];
+    const sub = c.editMarqueeMode$.subscribe(v => seen.push(v));
+    c.setEditMarqueeMode(true);
+    c.setEditMarqueeMode(false);
+    expect(seen).toEqual([false, true, false]);
+    sub.unsubscribe();
+  });
+});
+
 class FakeLiveObjectService {
   readonly requestedTopics: string[] = [];
   private readonly subjects = new Map<string, ReplaySubject<unknown | null>>();

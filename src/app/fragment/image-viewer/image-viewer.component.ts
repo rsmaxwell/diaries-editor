@@ -22,15 +22,15 @@ import { AlertService } from '../../alerts/alert.service';
 import { Router } from '@angular/router';
 import { combineLatest, distinctUntilChanged, filter, from, map, Subject, switchMap, take, takeUntil } from 'rxjs';
 import { Config, ConfigService, RuntimeConfig } from '../../config/config.service';
-import { ModelContext } from '../../model/model-context';
+import { DragMode, ModelContext } from '../../model/model-context';
 
 import { firstValueFrom } from 'rxjs';
-import { AddFragmentRequest, Fragment } from '../../model/fragment';
+import { Fragment } from '../../model/fragment';
 import { AccessTokenService } from '../../user/token/accessTokenService';
 import { FragmentLockService } from '../fragment-lock.service';
-import { nextFragmentSequence } from '../image-fragment-authoring';
 import { alertText } from '../../utilities/rpc-reason';
 import { SourceActionsComponent } from '../panel-actions.component';
+import { marqueeModifierHeld } from '../source-action-rules';
 
 
 interface ResizeEdge {
@@ -114,23 +114,41 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
   private diary: Diary = Diary.default;
   private page: Page = Page.default;
   private editMarqueeMode = false;
+  /** 0102-DEF: what a drag moves (the source toolbar's mode button). */
+  private dragMode: DragMode = 'image';
+
+  /** The image is at "Fit page". */
+  get atFitPage(): boolean {
+    return this.scale === 1 && this.offsetX === 0 && this.offsetY === 0;
+  }
 
   /**
-   * 0085-FEAT: the image is at "Fit page" (and not being edited). In the Editor's pager a sideways
-   * swipe on it then changes panel instead of panning; FragmentComponent reads this attribute.
+   * 0102-DEF (was 0085's "at Fit page"): in Swipe mode a sideways swipe on the image changes panel
+   * instead of panning; FragmentComponent reads this attribute.
    */
-  get atFitPage(): boolean {
-    return this.scale === 1 && this.offsetX === 0 && this.offsetY === 0 && !this.editMarqueeMode;
+  @HostBinding('attr.data-swipe')
+  get swipeAttr(): string | null {
+    return this.dragMode === 'swipe' ? 'true' : null;
   }
 
-  @HostBinding('attr.data-at-fit')
-  get atFitPageAttr(): string | null {
-    return this.atFitPage ? 'true' : null;
+  /** 0102-DEF: until the user picks a drag mode, the pager swipes at Fit page and pans when zoomed in. */
+  private reportZoom(): void {
+    this.modelContext.followZoom(this.atFitPage);
   }
 
-  private inPager(): boolean {
-    return !!this.hostRef?.nativeElement?.closest?.('.in-pager');
+  // 0102-DEF: inputs for the source toolbar (DESIGN.md: hidden when not applicable).
+  get hasImage(): boolean {
+    return !!this.imageURL;
   }
+
+  get canFitSelection(): boolean {
+    return !!this.imageURL && !!this.displayedMarquee;
+  }
+
+  get canToggleMarquees(): boolean {
+    return this.canToggleMarqueeDisplay && this.otherMarquees.length > 0;
+  }
+
   private marqueeUpdateInFlight = false;
 
   imageURL: string = '';
@@ -156,11 +174,6 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     console.log('ImageViewerComponent.ngOnInit', {
       instance: this
     });
-
-    // header add button
-    this.modelContext.addButtonClicked$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => this.onAddButtonClick());
 
     // 1) Cache config and ensure it’s present
     const config$ = from(this.configService.getConfig()).pipe(
@@ -239,10 +252,11 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       });
 
-    this.modelContext.editMarqueeMode$
+    this.modelContext.dragMode$
       .pipe(takeUntil(this.destroy$))
-      .subscribe(value => {
-        this.editMarqueeMode = value;
+      .subscribe(mode => {
+        this.dragMode = mode;
+        this.editMarqueeMode = mode === 'marquee';
 
         if (this.pointerInteraction.lastPoint) {
           this.calculateCursorStyle(this.pointerInteraction.lastPoint, this.editMarqueeMode);
@@ -356,7 +370,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     window.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerUpBound);
 
-    const isEditMarqueeMode = event.ctrlKey || this.editMarqueeMode;
+    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
     const pointerPosition = this.getPointerPosition(event);
 
     this.pointerInteraction.startPoint = pointerPosition;
@@ -400,9 +414,9 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (this.atFitPage && this.inPager()) {
-      // 0085-FEAT: at Fit page in the pager a one-finger drag is a panel swipe, not a pan.
-      console.log('ImageViewerComponent.beginSinglePointerInteraction: at fit in pager, not panning');
+    if (this.dragMode === 'swipe') {
+      // 0102-DEF (was 0085 at Fit page): in Swipe mode a one-finger drag is a panel swipe, not a pan.
+      console.log('ImageViewerComponent.beginSinglePointerInteraction: swipe mode, not panning');
       return;
     }
 
@@ -483,7 +497,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const isEditMarqueeMode = event.ctrlKey || this.editMarqueeMode;
+    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
     const pointerPosition = this.getPointerPosition(event);
 
     this.pointerInteraction.lastPoint = pointerPosition;
@@ -510,7 +524,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const pointerPosition = this.getPointerPosition(event);
-    const isEditMarqueeMode = event.ctrlKey || this.editMarqueeMode;
+    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
 
     this.pointerInteraction.lastPoint = pointerPosition;
     this.calculateCursorStyle(pointerPosition, isEditMarqueeMode);
@@ -682,6 +696,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.offsetX = newCenter.x - svgXBefore * newScale;
     this.offsetY = newCenter.y - svgYBefore * newScale;
     this.scale = newScale;
+    this.reportZoom();
   }
 
   private startPinchGesture(): void {
@@ -1012,74 +1027,6 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
   // -----------------------------------------------------------------------------
   // add/update persistence:
   // -----------------------------------------------------------------------------
-
-  private onAddButtonClick(): void {
-    console.log(`ImageViewerComponent.onAddButtonClick`);
-
-    firstValueFrom(
-      combineLatest([
-        this.modelContext.selectedFragment$,
-        this.modelContext.fragments$
-      ]).pipe(take(1))
-    ).then(([selectedFragment, fragments]) => {
-      const year = selectedFragment?.year ?? 0;
-      const month = selectedFragment?.month ?? 0;
-      const day = selectedFragment?.day ?? 0;
-
-      const sequence = selectedFragment
-        ? nextFragmentSequence(fragments, selectedFragment.sequence)
-        : 1000;
-
-      const rectangle = this.defaultMarqueeRectangle();
-
-      const request = new AddFragmentRequest(
-        this.page.id,
-        year,
-        month,
-        day,
-        sequence,
-        '',
-        rectangle.x,
-        rectangle.y,
-        rectangle.width,
-        rectangle.height
-      );
-
-      this.rpcService.addFragment$(request)
-        .pipe(take(1))
-        .subscribe({
-          next: (fragment: Fragment) => {
-            console.log(
-              `ImageViewerComponent.onAddButtonClick: fragment ${fragment.id} added`
-            );
-
-            this.alertService.info(`Fragment ${fragment.id} added`);
-
-            this.modelContext.setFragmentId(fragment.id);
-            this.modelContext.setMarqueeId(
-              fragment.pageId === this.page.id
-                ? fragment.marqueeId
-                : null
-            );
-
-            this.router.navigate([
-              '/diary',
-              this.diary.id,
-              this.page.id,
-              fragment.id
-            ]);
-          },
-
-          error: err => {
-            console.warn('ImageViewerComponent.onAddButtonClick failed', err);
-
-            if (!this.handleAuthError(err)) {
-              this.alertService.error(alertText(err, 'Could not add the fragment'));
-            }
-          }
-        });
-    });
-  }
 
   private completePointerInteraction(): void {
     if (this.shouldPersistMarqueeUpdate()) {
@@ -1441,6 +1388,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
+    this.reportZoom();
   }
 
   fitSelection(): void {
@@ -1449,14 +1397,31 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    // 0102-DEF: fit into the area actually visible, not just the page. With preserveAspectRatio "meet" a
+    // wide, short panel shows more than the page's width (and a tall, narrow one more than its height), so
+    // fitting to the page left the selection too small (e.g. a phone in landscape). The visible area is
+    // centred on the page, so the centring below is unchanged.
+    const { width: visibleWidth, height: visibleHeight } = this.visibleArea();
     const paddingFactor = 0.9;
     const nextScale = this.clampScale(
-      Math.min(this.width / rectangle.width, this.height / rectangle.height) * paddingFactor
+      Math.min(visibleWidth / rectangle.width, visibleHeight / rectangle.height) * paddingFactor
     );
 
     this.scale = nextScale;
     this.offsetX = (this.width - rectangle.width * nextScale) / 2 - rectangle.x * nextScale;
     this.offsetY = (this.height - rectangle.height * nextScale) / 2 - rectangle.y * nextScale;
+    this.reportZoom();
+  }
+
+  /** The visible area of the SVG in page (viewBox) units; the page itself before the view is laid out. */
+  private visibleArea(): { width: number; height: number } {
+    const svg = this.svgRef?.nativeElement;
+    const box = svg?.getBoundingClientRect?.();
+    if (!box || box.width <= 0 || box.height <= 0 || this.width <= 0 || this.height <= 0) {
+      return { width: this.width, height: this.height };
+    }
+    const pixelsPerUnit = Math.min(box.width / this.width, box.height / this.height);
+    return { width: box.width / pixelsPerUnit, height: box.height / pixelsPerUnit };
   }
 
   private readMarqueeDisplayMode(): MarqueeDisplayMode {
@@ -1486,6 +1451,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.offsetX = centreX - imageXAtCentre * nextScale;
     this.offsetY = centreY - imageYAtCentre * nextScale;
     this.scale = nextScale;
+    this.reportZoom();
   }
 
   private clampScale(scale: number): number {
@@ -1517,15 +1483,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.offsetX = svgPoint.x - svgXBefore * newScale;
     this.offsetY = svgPoint.y - svgYBefore * newScale;
     this.scale = newScale;
-  }
-
-  private defaultMarqueeRectangle(): Rectangle {
-    return new Rectangle(
-      this.page.width / 5,
-      this.page.height / 5,
-      (3 * this.page.width) / 5,
-      (3 * this.page.height) / 5
-    );
+    this.reportZoom();
   }
 
 }

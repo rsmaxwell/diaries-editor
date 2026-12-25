@@ -1,19 +1,18 @@
+<!-- 0102-DEF: the source toolbar. The heading is a size container; the grid puts the title, the edit
+     group and the view group in one row where it fits, or (narrowest) title + view group then the edit
+     group on a second row. The groups come from app-source-actions (display: contents). -->
 <header class="source-heading">
-  <h2>{{ sourceName }}</h2>
-  <app-source-actions></app-source-actions>
-  <div class="viewer-controls" role="group" aria-label="Source image view controls">
-    <!-- 0085-FEAT: no zoom buttons — wheel/trackpad on a PC, pinch on a touch screen. -->
-    <button type="button" (click)="fitPage()" [disabled]="!imageURL">Fit page</button>
-    <button type="button" (click)="fitSelection()" [disabled]="!imageURL || !displayedMarquee">Fit selection</button>
-    <button
-      type="button"
-      (click)="toggleMarqueeDisplayMode()"
-      [disabled]="!canToggleMarqueeDisplay"
-      [attr.title]="canToggleMarqueeDisplay ? null : 'Select a marquee first'"
-      [attr.aria-pressed]="effectiveMarqueeDisplayMode === 'all'"
-      [attr.aria-label]="effectiveMarqueeDisplayMode === 'current' ? 'Show all source regions on this page' : 'Show only the current source region'">
-      {{ effectiveMarqueeDisplayMode === 'current' ? 'Show all' : 'Show current' }}
-    </button>
+  <div class="heading-grid">
+    <h2 [title]="sourceName">{{ sourceName }}</h2>
+    <app-source-actions
+      [hasImage]="hasImage"
+      [canFitSelection]="canFitSelection"
+      [canToggleMarquees]="canToggleMarquees"
+      [allMarquees]="effectiveMarqueeDisplayMode === 'all'"
+      (fitPage)="fitPage()"
+      (fitSelection)="fitSelection()"
+      (toggleMarquees)="toggleMarqueeDisplayMode()">
+    </app-source-actions>
   </div>
 </header>
 

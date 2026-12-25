@@ -21,56 +21,45 @@
   background: tokens.$diaries-surface;
 }
 
-/* 0085-FEAT E5: the title and the Source page actions share the first row. */
+/* 0102-DEF: the source toolbar layout (DESIGN.md). The heading is a size container; the toolbar groups
+   (from app-source-actions, display: contents) are placed in this grid by area. */
 .source-heading {
-  display: flex;
-  flex-wrap: wrap;
+  container: source-heading / inline-size;
+}
+
+.heading-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "title edit view";
   align-items: center;
-  column-gap: 0.5rem;
+  column-gap: 0.75rem;
   row-gap: 0.4rem;
 }
 
-.source-heading .viewer-controls {
-  flex: 0 1 auto;
-  margin-top: 0;
-}
-
 .source-heading h2 {
-  flex: 1 1 auto;
+  grid-area: title;
+  min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: tokens.$diaries-ink;
   font: 700 clamp(1.25rem, 2.5vw, 1.65rem)/1.15 tokens.$diaries-font-heading;
 }
 
-.viewer-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.7rem;
-}
+/* Narrowest (e.g. a phone in portrait): view buttons beside the title, edit buttons on their own row,
+   both right-justified; the title shrinks to fit (then ends with an ellipsis). */
+@container source-heading (max-width: 30rem) {
+  .heading-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title view"
+      "edit edit";
+  }
 
-.viewer-controls button {
-  min-width: 2.5rem;
-  min-height: 2.2rem;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid tokens.$diaries-accent-dark;
-  border-radius: 0.25rem;
-  background: tokens.$diaries-surface;
-  color: tokens.$diaries-ink;
-  cursor: pointer;
-  font: 700 0.8rem/1.2 tokens.$diaries-font-ui;
-}
-
-.viewer-controls button:hover:not(:disabled) {
-  background: tokens.$diaries-selected;
-}
-
-.viewer-controls button:disabled {
-  border-color: tokens.$diaries-line;
-  color: tokens.$diaries-muted;
-  cursor: not-allowed;
-  opacity: 0.55;
+  .source-heading h2 {
+    font-size: clamp(0.75rem, 5.5cqi, 1.35rem);
+  }
 }
 
 // Keep decoration outside the coordinate-bearing SVG so pointer geometry is unchanged.
@@ -98,11 +87,6 @@
 
   .source-heading {
     padding: 0.7rem var(--viewer-content-inset) 0.6rem;
-  }
-
-  .viewer-controls {
-    gap: 0.35rem;
-    margin-top: 0.55rem;
   }
 
 }

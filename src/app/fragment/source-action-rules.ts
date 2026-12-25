@@ -1,5 +1,6 @@
 import { Fragment, hasAuthoritativePage, PageOwnedFragment } from '../model/fragment';
 import { Marquee } from '../model/marquee';
+import { Diary } from '../model/diary';
 import { Page } from '../model/page';
 
 /**
@@ -43,4 +44,25 @@ export function canAddMarquee(selection: SourceSelection): boolean {
 /** Remove marquee (and Marquee drag mode): the selected fragment has a marquee on this page. */
 export function canRemoveMarquee(selection: SourceSelection): boolean {
   return marqueeOfSelectedFragment(selection) !== null;
+}
+
+/** Add fragment (merged action): a page of the selected diary is shown. */
+export function canAddFragment(diary: Diary | null | undefined, page: Page | null | undefined): boolean {
+  return !!diary && Number.isInteger(diary.id) && diary.id > 0 &&
+    !!page && Number.isInteger(page.id) && page.id > 0 && page.diaryId === diary.id;
+}
+
+/** 0102-DEF: Ctrl (Option on a Mac; Ctrl-click is the Mac's right click) makes a drag move the marquee, while held. */
+export function isMacPlatform(): boolean {
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  const platform = (nav as any)?.userAgentData?.platform ?? nav?.platform ?? '';
+  return /mac/i.test(platform);
+}
+
+export function isMarqueeModifierKey(key: string, mac = isMacPlatform()): boolean {
+  return mac ? key === 'Alt' : key === 'Control';
+}
+
+export function marqueeModifierHeld(event: { ctrlKey: boolean; altKey: boolean }, mac = isMacPlatform()): boolean {
+  return mac ? event.altKey : event.ctrlKey;
 }

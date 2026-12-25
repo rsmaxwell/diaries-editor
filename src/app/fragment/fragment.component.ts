@@ -24,8 +24,9 @@ import { AddFragmentRequest, Fragment, hasAuthoritativePage, requireSafeImageLin
 function isFragment(fragment: Fragment | null | undefined): fragment is Fragment {
   return !!fragment;
 }
-import { canAddImageFragment, nextFragmentSequence } from './image-fragment-authoring';
-import { marqueeOfSelectedFragment } from './source-action-rules';
+import { nextFragmentSequence } from './image-fragment-authoring';
+import { canAddFragment, marqueeOfSelectedFragment } from './source-action-rules';
+import { RemoveMarqueeConfirmationComponent } from './remove-marquee-confirmation.component';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
@@ -89,7 +90,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     if (target.closest(FragmentComponent.SWIPE_EXCLUDED)) return false;
     if (target.closest(FragmentComponent.SWIPE_TEXT)) return pointerType !== 'mouse';
     if (target.closest('svg')) {
-      return target.closest('app-image-viewer')?.getAttribute('data-at-fit') === 'true';
+      return target.closest('app-image-viewer')?.getAttribute('data-swipe') === 'true';
     }
     return true;
   }
@@ -381,6 +382,8 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       if (index >= 0) this.narrowPanelIndex = index;
     }
     this.layoutMode = nextMode;
+    // 0102-DEF: Swipe is a drag mode only where swiping changes panel.
+    this.modelContext.setSwipeAvailable(nextMode !== 'wide');
     // Set directly (not by template binding) so the touch rules apply as the layout is rebuilt,
     // before the next change detection.
     const container = this.layoutContainer.nativeElement.classList;
@@ -423,11 +426,9 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private async runCommand(command: FragmentCommand): Promise<void> {
     switch (command.kind) {
-      case 'add': return this.onAddButtonClick();
+      case 'add': return this.onAddFragmentClick();
       case 'delete': return this.onDeleteButtonClick();
-      case 'addFragment': return this.onAddFragmentClick();
       case 'createMarquee': return this.onCreateMarqueeClick();
-      case 'editMarquee': return this.onEditMarqueeClick();
       case 'deleteMarquee': return this.onDeleteMarqueeClick();
       case 'selectImage': return this.onSelectImageForFragmentClick();
       case 'clearImage': return this.onClearImageForFragmentClick();
@@ -441,19 +442,17 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
   // Header actions
   // ---------------------------------------------------------------------------
 
-  onAddButtonClick() {
-    console.log(`FragmentComponent.onAddButtonClick`);
-    this.modelContext.fireAddButtonClick();
-  }
-
   onDeleteButtonClick(): void {
     console.log(`FragmentComponent.onDeleteButtonClick`);
     this.modelContext.fireDeleteButtonClick();
   }
 
   /**
-   * 0093-CHG: add a fragment without a Marquee after the selected one, on the same
-   * day and page. Image, link and Marquee can then be added like any fragment.
+   * 0102-DEF: the one Add fragment action (source toolbar), merging the source page's "add with
+   * default marquee" and 0093's "add after the selected fragment". It creates a DATED fragment on the
+   * shown page with a default marquee. With a selected fragment the new one takes its day and goes
+   * after it; with none the date is 0/0/0 and the date field shows it as invalid (owner 2026-12-25).
+   * 0093 safeguards kept: one add at a time, exactly one RPC attempt, incomplete-reply check.
    */
   async onAddFragmentClick(): Promise<void> {
     console.log('FragmentComponent.onAddFragmentClick');
@@ -472,18 +471,24 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         ]).pipe(take(1))
       );
 
-      if (!canAddImageFragment(diary, page, fragment)) {
-        this.alertService.warning('Select a fragment with a valid diary, page and day before adding a fragment.');
+      if (!canAddFragment(diary, page)) {
+        this.alertService.warning('Select a page before adding a fragment.');
         return;
       }
 
-      const request = AddFragmentRequest.withoutMarquee(
+      const after = isFragment(fragment) ? fragment : null;
+      const rectangle = new Rectangle(page!.width / 5, page!.height / 5, (3 * page!.width) / 5, (3 * page!.height) / 5);
+      const request = new AddFragmentRequest(
         page!.id,
-        fragment!.year,
-        fragment!.month,
-        fragment!.day,
-        nextFragmentSequence(fragments, fragment!.sequence),
-        ''
+        after?.year ?? 0,
+        after?.month ?? 0,
+        after?.day ?? 0,
+        after ? nextFragmentSequence(fragments, after.sequence) : 1000,
+        '',
+        rectangle.x,
+        rectangle.y,
+        rectangle.width,
+        rectangle.height
       );
 
       try {
@@ -491,7 +496,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
         // attempt and require the user to reconcile/refresh an ambiguous failure.
         const created = await firstValueFrom(this.rpcService.addFragment$(request).pipe(take(1)));
 
-        if (created.marqueeId !== null || !hasAuthoritativePage(created)) {
+        if (created.marqueeId == null || !hasAuthoritativePage(created) || created.pageId !== page!.id) {
           this.alertService.error(
             'The fragment may have been created, but the reply was incomplete. Refresh before attempting another creation.'
           );
@@ -500,7 +505,7 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.modelContext.setPageId(created.pageId);
         this.modelContext.setFragmentId(created.id);
-        this.modelContext.setMarqueeId(null);
+        this.modelContext.setMarqueeId(created.marqueeId);
 
         await this.router.navigate([
           '/diary',
@@ -805,22 +810,6 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  async onEditMarqueeClick(): Promise<void> {
-    console.log(`FragmentComponent.onEditMarqueeClick`);
-
-    const [fragment, page, marquee] = await firstValueFrom(combineLatest([
-      this.modelContext.selectedFragment$,
-      this.modelContext.selectedPage$,
-      this.modelContext.selectedFragmentMarquee$
-    ]).pipe(take(1)));
-
-    if (!this.isConsistentMarquee(fragment, page, marquee)) {
-      this.alertService.error('The selected fragment does not have an editable marquee on this page');
-      return;
-    }
-    this.modelContext.toggleEditMarqueeMode();
-  }
-
   async onCreateMarqueeClick(): Promise<void> {
     console.log(`FragmentComponent.onCreateMarqueeClick`);
 
@@ -940,6 +929,17 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const marqueeId = marquee!.id;
+
+    // 0102-DEF: Remove marquee asks first.
+    const confirmation = this.dialog.open<boolean>(RemoveMarqueeConfirmationComponent, {
+      data: { fragmentId: fragment.id, marqueeId },
+      ariaLabelledBy: 'remove-marquee-title',
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+      width: '440px',
+      maxWidth: '90vw'
+    });
+    if ((await firstValueFrom(confirmation.closed.pipe(take(1)))) !== true) return;
 
     const locked = await this.fragmentLockService.lockFragmentForEdit(fragment.id);
     if (!locked) return;

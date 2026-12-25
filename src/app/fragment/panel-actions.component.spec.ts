@@ -1,15 +1,17 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 
-import { ModelContext } from '../model/model-context';
+import { DragMode, ModelContext } from '../model/model-context';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { FragmentActionsComponent, SourceActionsComponent } from './panel-actions.component';
 
 // 0085-FEAT E5: the page actions moved from the page header onto the panels.
-describe('Panel actions (0085 E5)', () => {
+// 0102-DEF: the source toolbar's six slots; actions that cannot apply are hidden.
+describe('Panel actions (0085 E5, 0102)', () => {
   const marqueeFragment = {
     id: 33, pageId: 22, marqueeId: 44,
     year: 1830, month: 2, day: 3, sequence: 1000
@@ -17,15 +19,20 @@ describe('Panel actions (0085 E5)', () => {
   const selectedFragment$ = new BehaviorSubject<any>(marqueeFragment);
   const selectedPage$ = new BehaviorSubject<any>({ id: 22, diaryId: 11 });
   const selectedMarquee$ = new BehaviorSubject<any>({ id: 44, fragmentId: 33, pageId: 22 });
+  const selectedFragmentMarquee$ = new BehaviorSubject<any>({ id: 44, fragmentId: 33, pageId: 22 });
+  const hasSelectedFragment$ = new BehaviorSubject(true);
+  const dragMode$ = new BehaviorSubject<DragMode>('image');
   const modelContext = {
     hasSelectedPage$: new BehaviorSubject(true),
-    hasSelectedFragment$: new BehaviorSubject(true),
+    hasSelectedFragment$,
     selectedDiary$: new BehaviorSubject<any>({ id: 11, version: 0, sequence: 1, name: 'diary-1830' }),
     selectedPage$,
     selectedFragment$,
     selectedMarquee$,
-    selectedFragmentMarquee$: selectedMarquee$,
-    editMarqueeMode$: new BehaviorSubject(false)
+    selectedFragmentMarquee$,
+    dragMode$,
+    get dragMode() { return dragMode$.value; },
+    cycleDragMode: vi.fn().mockName('cycleDragMode')
   };
   let commands: FragmentCommand[];
 
@@ -33,10 +40,14 @@ describe('Panel actions (0085 E5)', () => {
     selectedFragment$.next({ ...marqueeFragment });
     selectedPage$.next({ id: 22, diaryId: 11 });
     selectedMarquee$.next({ id: 44, fragmentId: 33, pageId: 22 });
+    selectedFragmentMarquee$.next({ id: 44, fragmentId: 33, pageId: 22 });
+    hasSelectedFragment$.next(true);
+    dragMode$.next('image');
+    modelContext.cycleDragMode.mockClear();
     commands = [];
 
     await TestBed.configureTestingModule({
-      imports: [SourceActionsComponent, FragmentActionsComponent],
+      imports: [SourceActionsComponent, FragmentActionsComponent, SourceHostComponent],
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
@@ -55,102 +66,168 @@ describe('Panel actions (0085 E5)', () => {
     return fixture;
   }
 
+  async function refresh(fixture: ComponentFixture<unknown>): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
   function button(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement | null {
     return fixture.nativeElement.querySelector(`[aria-label="${label}"]`);
   }
 
-  describe('Source page actions', () => {
-    it('shows add fragment and, for a fragment with a marquee, move/resize and delete marquee only', async () => {
-      const fixture = await render(SourceActionsComponent);
-      expect(button(fixture, 'Add fragment with default marquee')?.disabled).toBe(false);
-      expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
-      expect(button(fixture, 'Move or resize selected marquee')).not.toBeNull();
-      expect(button(fixture, 'Delete marquee from selected fragment')).not.toBeNull();
+  function modeButton(fixture: ComponentFixture<unknown>): HTMLButtonElement | null {
+    return fixture.nativeElement.querySelector('button.mode');
+  }
+
+  describe('Source toolbar', () => {
+    it('shows Add fragment, Remove marquee, the mode and the view buttons for a fragment with a marquee', async () => {
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Add fragment')?.disabled).toBe(false);
+      expect(button(fixture, 'Add marquee')).toBeNull();
+      expect(button(fixture, 'Remove marquee')).not.toBeNull();
+      expect(modeButton(fixture)?.textContent).toContain('Image');
+      expect(button(fixture, 'Fit page')).not.toBeNull();
+      expect(button(fixture, 'Fit selection')).not.toBeNull();
+      expect(button(fixture, 'All marquees')?.getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('0102: keeps Move/Delete when another marquee is selected but the fragment has its own', async () => {
-      // A marquee click selects the marquee before the fragment; the buttons follow the fragment's own marquee.
-      const ctx = modelContext as any;
-      const original = ctx.selectedMarquee$;
-      ctx.selectedMarquee$ = new BehaviorSubject<any>({ id: 99, fragmentId: 98, pageId: 22 });
-      try {
-        const fixture = await render(SourceActionsComponent);
-        expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
-        expect(button(fixture, 'Delete marquee from selected fragment')).not.toBeNull();
-      } finally {
-        ctx.selectedMarquee$ = original;
-      }
+    it('shows Add marquee in the same slot for a fragment without one', async () => {
+      selectedFragmentMarquee$.next(null);
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Add marquee')).not.toBeNull();
+      expect(button(fixture, 'Remove marquee')).toBeNull();
+      const slot = fixture.nativeElement.querySelector('.slot') as HTMLElement;
+      expect(slot.contains(button(fixture, 'Add marquee'))).toBe(true);
     });
 
-    it('shows only add marquee for an IMAGE fragment without a linked region', async () => {
-      selectedFragment$.next({ ...marqueeFragment, marqueeId: null });
-      selectedMarquee$.next(null);
-      const fixture = await render(SourceActionsComponent);
-      expect(button(fixture, 'Add marquee to selected fragment')).not.toBeNull();
-      expect(button(fixture, 'Move or resize selected marquee')).toBeNull();
-      expect(button(fixture, 'Delete marquee from selected fragment')).toBeNull();
+    it('keeps Remove marquee when another marquee is selected but the fragment has its own (0102)', async () => {
+      selectedMarquee$.next({ id: 99, fragmentId: 98, pageId: 22 });
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Add marquee')).toBeNull();
+      expect(button(fixture, 'Remove marquee')).not.toBeNull();
     });
 
-    it('hides the marquee actions when no fragment is selected', async () => {
+    it('hides the marquee actions without a selected fragment', async () => {
       selectedFragment$.next(null);
-      selectedMarquee$.next(null);
-      const fixture = await render(SourceActionsComponent);
-      expect(button(fixture, 'Add marquee to selected fragment')).toBeNull();
-      expect(button(fixture, 'Move or resize selected marquee')).toBeNull();
-      expect(button(fixture, 'Add fragment with default marquee')).not.toBeNull();
+      selectedFragmentMarquee$.next(null);
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Add marquee')).toBeNull();
+      expect(button(fixture, 'Remove marquee')).toBeNull();
+      expect(button(fixture, 'Add fragment')).not.toBeNull();
     });
 
-    it('sends each action to the fragment page', async () => {
-      const fixture = await render(SourceActionsComponent);
-      button(fixture, 'Add fragment with default marquee')!.click();
-      button(fixture, 'Move or resize selected marquee')!.click();
-      button(fixture, 'Delete marquee from selected fragment')!.click();
-      expect(commands.map(c => c.kind)).toEqual(['add', 'editMarquee', 'deleteMarquee']);
+    it('hides the image-dependent buttons without a scan, and Fit selection / All marquees when not applicable', async () => {
+      const fixture = await render(SourceHostComponent);
+      fixture.componentInstance.hasImage = false;
+      fixture.componentInstance.canFitSelection = false;
+      fixture.componentInstance.canToggleMarquees = false;
+      await refresh(fixture);
+      expect(modeButton(fixture)).toBeNull();
+      expect(button(fixture, 'Fit page')).toBeNull();
+      expect(button(fixture, 'Fit selection')).toBeNull();
+      expect(button(fixture, 'All marquees')).toBeNull();
     });
 
-    it('gives every action an accessible name and title', async () => {
-      const fixture = await render(SourceActionsComponent);
+    it('disables Add fragment and marks it busy only while an add is in flight', async () => {
+      const fixture = await render(SourceHostComponent);
+      const actionState = TestBed.inject(ImageFragmentActionStateService);
+      expect(actionState.tryBeginAddImageFragment()).toBe(true);
+      await refresh(fixture);
+      const add = button(fixture, 'Add fragment')!;
+      expect(add.disabled).toBe(true);
+      expect(add.getAttribute('aria-busy')).toBe('true');
+      actionState.endAddImageFragment();
+      await refresh(fixture);
+      expect(button(fixture, 'Add fragment')!.disabled).toBe(false);
+    });
+
+    it('shows the current drag mode and cycles it, offering Marquee only with a marquee', async () => {
+      const fixture = await render(SourceHostComponent);
+      expect(modeButton(fixture)?.getAttribute('aria-label')).toBe('Drag mode: Image. Change drag mode');
+      modeButton(fixture)!.click();
+      expect(modelContext.cycleDragMode).toHaveBeenCalledExactlyOnceWith(true);
+
+      dragMode$.next('marquee');
+      await refresh(fixture);
+      expect(modeButton(fixture)?.classList.contains('mode-marquee')).toBe(true);
+
+      selectedFragmentMarquee$.next(null);
+      dragMode$.next('swipe');
+      await refresh(fixture);
+      expect(modeButton(fixture)?.textContent).toContain('Swipe');
+      modeButton(fixture)!.click();
+      expect(modelContext.cycleDragMode).toHaveBeenLastCalledWith(false);
+    });
+
+    it('shows Marquee while the modifier key is held, if the fragment has a marquee', async () => {
+      const fixture = await render(SourceHostComponent);
+      const actions = fixture.debugElement.children[0].children
+        .map(c => c.componentInstance).find(c => c instanceof SourceActionsComponent) as SourceActionsComponent;
+      actions.modifierHeld = true;
+      await refresh(fixture);
+      expect(modeButton(fixture)?.textContent).toContain('Marquee');
+      actions.modifierHeld = false;
+      await refresh(fixture);
+      expect(modeButton(fixture)?.textContent).toContain('Image');
+    });
+
+    it('sends the actions and view events', async () => {
+      const fixture = await render(SourceHostComponent);
+      button(fixture, 'Add fragment')!.click();
+      button(fixture, 'Remove marquee')!.click();
+      button(fixture, 'Fit page')!.click();
+      button(fixture, 'Fit selection')!.click();
+      button(fixture, 'All marquees')!.click();
+      expect(commands.map(c => c.kind)).toEqual(['add', 'deleteMarquee']);
+      expect(fixture.componentInstance.events).toEqual(['fitPage', 'fitSelection', 'toggleMarquees']);
+    });
+
+    it('gives every button an accessible name and a title', async () => {
+      const fixture = await render(SourceHostComponent);
       const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-      expect(buttons.length).toBe(3);
+      expect(buttons.length).toBe(6);
       expect(buttons.every(b => !!b.getAttribute('aria-label') && !!b.getAttribute('title'))).toBe(true);
     });
   });
 
   describe('Fragment actions', () => {
-    it('enables Add fragment only when diary/page/day context is authoritative', async () => {
+    it('shows Delete only with a selected fragment, and no Add fragment (merged into the source toolbar)', async () => {
       const fixture = await render(FragmentActionsComponent);
-      const add = button(fixture, 'Add fragment')!;
-      expect(add.disabled).toBe(false);
+      expect(button(fixture, 'Add fragment')).toBeNull();
+      expect(button(fixture, 'Delete selected fragment')).not.toBeNull();
 
-      selectedPage$.next({ id: 23, diaryId: 11 });
-      await fixture.whenStable();
-      fixture.detectChanges();
-      expect(add.disabled).toBe(true);
+      hasSelectedFragment$.next(false);
+      await refresh(fixture);
+      expect(button(fixture, 'Delete selected fragment')).toBeNull();
     });
 
-    it('marks Add fragment busy and disables it while its workflow is active', async () => {
+    it('sends delete to the fragment page', async () => {
       const fixture = await render(FragmentActionsComponent);
-      const actionState = TestBed.inject(ImageFragmentActionStateService);
-      const add = button(fixture, 'Add fragment')!;
-
-      expect(actionState.tryBeginAddImageFragment()).toBe(true);
-      await fixture.whenStable();
-      fixture.detectChanges();
-      expect(add.disabled).toBe(true);
-      expect(add.getAttribute('aria-busy')).toBe('true');
-      expect(add.title).toContain('Adding fragment');
-
-      actionState.endAddImageFragment();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      expect(add.getAttribute('aria-busy')).toBeNull();
-    });
-
-    it('sends delete and Add fragment to the fragment page', async () => {
-      const fixture = await render(FragmentActionsComponent);
-      button(fixture, 'Add fragment')!.click();
       button(fixture, 'Delete selected fragment')!.click();
-      expect(commands.map(c => c.kind)).toEqual(['addFragment', 'delete']);
+      expect(commands.map(c => c.kind)).toEqual(['delete']);
     });
   });
 });
+
+// Eager, like the Editor's components (0096 kept the pre-v22 default): in an OnPush host a property change on the
+// toolbar would not be re-rendered by fixture.detectChanges().
+@Component({
+  standalone: true,
+  imports: [SourceActionsComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <div>
+      <app-source-actions [hasImage]="hasImage" [canFitSelection]="canFitSelection"
+        [canToggleMarquees]="canToggleMarquees" [allMarquees]="false"
+        (fitPage)="events.push('fitPage')" (fitSelection)="events.push('fitSelection')"
+        (toggleMarquees)="events.push('toggleMarquees')"></app-source-actions>
+    </div>
+  `
+})
+class SourceHostComponent {
+  hasImage = true;
+  canFitSelection = true;
+  canToggleMarquees = true;
+  events: string[] = [];
+}

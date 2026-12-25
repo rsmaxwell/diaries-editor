@@ -23,15 +23,25 @@ export function matchingMarqueeForFragment(
   ) ?? null;
 }
 
+/**
+ * 0102-DEF: what a one-finger drag (or mouse drag) on the source image moves.
+ * - image: pans the image;
+ * - marquee: moves or resizes the selected fragment's marquee (changes data);
+ * - swipe: changes panel in the narrow pager (offered only there).
+ */
+export type DragMode = 'image' | 'marquee' | 'swipe';
+
 @Injectable({ providedIn: 'root' })
 export class ModelContext {
 
   private activeTopicFilters = new Set<string>();
 
   // Context state   
-  private editMarqueeModeSubject = new BehaviorSubject<boolean>(false);
+  private dragModeSubject = new BehaviorSubject<DragMode>('image');
+  private swipeAvailableSubject = new BehaviorSubject<boolean>(false);
+  /** The user picked the mode with the mode button: automatic switching (zoom, layout) then stops. */
+  private dragModeChosen = false;
   private hasSelectedMarqueeSubject = new BehaviorSubject<boolean>(false);
-  private addButtonClickedSubject = new Subject<void>();
   private deleteButtonClickedSubject = new Subject<void>();
   private diaryIdSubject = new BehaviorSubject<number | null>(null);
   private pageIdSubject = new BehaviorSubject<number | null>(null);
@@ -39,8 +49,9 @@ export class ModelContext {
   private marqueeIdSubject = new BehaviorSubject<number | null>(null);  // Can be null
 
   // Exposed observables for IDs
-  readonly editMarqueeMode$ = this.editMarqueeModeSubject.asObservable();
-  readonly addButtonClicked$ = this.addButtonClickedSubject.asObservable();
+  readonly dragMode$ = this.dragModeSubject.pipe(distinctUntilChanged());
+  readonly swipeAvailable$ = this.swipeAvailableSubject.pipe(distinctUntilChanged());
+  readonly editMarqueeMode$ = this.dragMode$.pipe(map(mode => mode === 'marquee'), distinctUntilChanged());
   readonly deleteButtonClicked$ = this.deleteButtonClickedSubject.asObservable();
   readonly title$ = new BehaviorSubject<string>('Fragment');
   readonly diaryId$ = this.diaryIdSubject.asObservable();
@@ -459,8 +470,9 @@ export class ModelContext {
   }
 
   setFragmentId(id: number | null) {
-    if (id === null) { this.fragmentIdSubject.next(null); return; }
-    if (!Number.isFinite(id)) { console.warn('setFragmentId ignored non-finite value:', id); return; }
+    if (id !== null && !Number.isFinite(id)) { console.warn('setFragmentId ignored non-finite value:', id); return; }
+    // 0102-DEF: a new selection leaves Marquee mode (owner 2026-12-25); other modes stay as left.
+    if (id !== this.fragmentIdSubject.value) this.leaveMarqueeMode();
     this.fragmentIdSubject.next(id);
   }
 
@@ -474,24 +486,72 @@ export class ModelContext {
     this.marqueeIdSubject.next(id);
   }
 
-  fireAddButtonClick(): void {
-    this.addButtonClickedSubject.next();
-  }
-
   fireDeleteButtonClick(): void {
     this.deleteButtonClickedSubject.next();
   }
 
+  // ---------------------------------------------------------------------------
+  // 0102-DEF: drag mode
+  // ---------------------------------------------------------------------------
+
+  get dragMode(): DragMode {
+    return this.dragModeSubject.value;
+  }
+
+  /**
+   * The narrow pager makes Swipe available. It becomes the mode there unless the user has chosen one;
+   * leaving the pager drops Swipe for Image.
+   */
+  setSwipeAvailable(available: boolean): void {
+    if (available === this.swipeAvailableSubject.value) return;
+    this.swipeAvailableSubject.next(available);
+    const mode = this.dragModeSubject.value;
+    if (!available && mode === 'swipe') this.dragModeSubject.next('image');
+    if (available && mode === 'image' && !this.dragModeChosen) this.dragModeSubject.next('swipe');
+  }
+
+  /** The mode button: Swipe (where available) -> Image -> Marquee (where available) -> ... */
+  cycleDragMode(marqueeAvailable: boolean): void {
+    const order: DragMode[] = [];
+    if (this.swipeAvailableSubject.value) order.push('swipe');
+    order.push('image');
+    if (marqueeAvailable) order.push('marquee');
+    const index = order.indexOf(this.dragModeSubject.value);
+    this.dragModeChosen = true;
+    this.dragModeSubject.next(order[(index + 1) % order.length]);
+  }
+
+  /**
+   * The image was zoomed or fitted. Until the user chooses a mode, the pager swipes at Fit page and
+   * pans once zoomed in (the 0085 behaviour, now visible on the mode button).
+   */
+  followZoom(atFitPage: boolean): void {
+    if (this.dragModeChosen || !this.swipeAvailableSubject.value) return;
+    const mode = this.dragModeSubject.value;
+    if (mode === 'marquee') return;
+    const next: DragMode = atFitPage ? 'swipe' : 'image';
+    if (mode !== next) this.dragModeSubject.next(next);
+  }
+
+  leaveMarqueeMode(): void {
+    if (this.dragModeSubject.value === 'marquee') this.dragModeSubject.next('image');
+  }
+
   toggleEditMarqueeMode(): void {
-    this.editMarqueeModeSubject.next(!this.editMarqueeModeSubject.value);
+    this.setEditMarqueeMode(this.dragModeSubject.value !== 'marquee');
   }
 
   setEditMarqueeMode(value: boolean): void {
-    this.editMarqueeModeSubject.next(value);
+    if (value) {
+      this.dragModeChosen = true;
+      this.dragModeSubject.next('marquee');
+    } else {
+      this.leaveMarqueeMode();
+    }
   }
 
   getEditMarqueeMode(): boolean {
-    return this.editMarqueeModeSubject.value;
+    return this.dragModeSubject.value === 'marquee';
   }
 
   setHasSelectedMarquee(value: boolean): void {

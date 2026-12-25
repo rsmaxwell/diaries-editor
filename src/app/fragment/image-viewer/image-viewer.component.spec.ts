@@ -6,13 +6,15 @@ import { Rectangle } from '../../utilities/rectangle';
 import { ImageViewerComponent } from './image-viewer.component';
 
 describe('ImageViewerComponent source heading', () => {
+  let modelContext: { followZoom: ReturnType<typeof vi.fn> };
   function createComponent(): ImageViewerComponent {
+    modelContext = { followZoom: vi.fn().mockName('followZoom') };
     return new ImageViewerComponent(
       {} as any,
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
+      modelContext as any,
       {} as any,
       {} as any
     );
@@ -48,6 +50,55 @@ describe('ImageViewerComponent source heading', () => {
     component.fitSelection();
 
     expect(component.transformStyle).toBe('translate(-210, -45) scale(2.7)');
+  });
+
+  it('0102: fits the selection to the visible area when the panel is wider than the page (e.g. phone landscape)', () => {
+    const component = createComponent();
+    (component as any).page = new Page(3, 1, 'img2357', '.jpg', 1200, 1800, 1000, 1);
+    component.marquee = new Marquee(7, 1, 11, 3, new Rectangle(100, 200, 400, 300));
+    // A 900 x 300 px panel shows the 1200 x 1800 page at 1/6 px per unit: 5400 x 1800 units are visible.
+    component.svgRef = { nativeElement: { getBoundingClientRect: () => ({ width: 900, height: 300 }) } } as any;
+
+    component.fitSelection();
+
+    // Limited by height: 1800 / 300 * 0.9 = 5.4 (was 2.7 when fitted to the page); still centred on the page.
+    expect((component as any).scale).toBeCloseTo(5.4);
+    expect((component as any).offsetX).toBeCloseTo(-1020);
+    expect((component as any).offsetY).toBeCloseTo(-990);
+  });
+
+  it('0102: reports the zoom so the pager can follow it until the user chooses a drag mode', () => {
+    const component = createComponent();
+    (component as any).page = new Page(3, 1, 'img2357', '.jpg', 1200, 1800, 1000, 1);
+    component.zoomIn();
+    expect(modelContext.followZoom).toHaveBeenLastCalledWith(false);
+    component.fitPage();
+    expect(modelContext.followZoom).toHaveBeenLastCalledWith(true);
+  });
+
+  it('0102: marks Swipe mode on the host for the pager, and only in Swipe mode', () => {
+    const component = createComponent();
+    expect(component.swipeAttr).toBeNull();
+    (component as any).dragMode = 'swipe';
+    expect(component.swipeAttr).toBe('true');
+  });
+
+  it('0102: hides the view buttons that cannot apply', () => {
+    const component = createComponent();
+    (component as any).page = new Page(3, 1, 'img2357', '.jpg', 1200, 1800, 1000, 1);
+    expect(component.hasImage).toBe(false);
+    expect(component.canFitSelection).toBe(false);
+    expect(component.canToggleMarquees).toBe(false);
+
+    component.imageURL = '/page.jpg';
+    expect(component.hasImage).toBe(true);
+    const selected = new Marquee(7, 1, 11, 3, new Rectangle(100, 200, 100, 100));
+    component.marquee = selected;
+    (component as any).marquees = [selected];
+    expect(component.canFitSelection).toBe(true);
+    expect(component.canToggleMarquees, 'no other marquees to show').toBe(false);
+    (component as any).marquees = [selected, new Marquee(8, 1, 12, 3, new Rectangle(300, 400, 100, 100))];
+    expect(component.canToggleMarquees).toBe(true);
   });
 
   describe('marquee visibility', () => {
