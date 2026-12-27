@@ -195,6 +195,41 @@ describe('ImageViewerComponent source heading', () => {
   });
 });
 
+// 0104-CHG: a marquee drag needs the fragment's lock; while another session holds it, the drag pans.
+describe('ImageViewerComponent lock-aware marquee editing', () => {
+  const lock = (lockUserId: number, lockSessionId: string) =>
+    ({ lockUserId, lockUserName: null, lockKnownAs: null, lockTimeStamp: 1, lockSessionId });
+  function viewer(fragmentLock: ReturnType<typeof lock> | null) {
+    const accessTokens = { userId: 7, sessionId: 'mine' };
+    const c = new ImageViewerComponent(
+      {} as any, {} as any, {} as any, {} as any, {} as any, accessTokens as any, {} as any
+    ) as any;
+    c.selectedFragment = { id: 33, pageId: 22, lock: fragmentLock };
+    return c;
+  }
+  const plain = { ctrlKey: false, altKey: false };
+
+  it('applies Marquee mode when the fragment is free or locked by this session', () => {
+    for (const l of [null, lock(7, 'mine')]) {
+      const c = viewer(l);
+      c.editMarqueeMode = true;
+      expect(c.marqueeEditRequested(plain)).toBe(true);
+    }
+  });
+
+  it('does not apply Marquee mode or the modifier while another session holds the lock', () => {
+    const c = viewer(lock(8, 'theirs'));
+    c.editMarqueeMode = true;
+    expect(c.marqueeEditRequested(plain)).toBe(false);
+    c.editMarqueeMode = false;
+    expect(c.marqueeEditRequested({ ctrlKey: true, altKey: true })).toBe(false);
+  });
+
+  it('is not requested without Marquee mode or the modifier', () => {
+    expect(viewer(null).marqueeEditRequested(plain)).toBe(false);
+  });
+});
+
 describe('ImageViewerComponent mixed Fragment deletion', () => {
   const imageFragment: Fragment = {
     id: 84,

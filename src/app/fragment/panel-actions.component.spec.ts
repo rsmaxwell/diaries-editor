@@ -8,6 +8,7 @@ import { DragMode, ModelContext } from '../model/model-context';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { FragmentActionsComponent, SourceActionsComponent } from './panel-actions.component';
+import { AccessTokenService } from '../user/token/accessTokenService';
 
 // 0085-FEAT E5: the page actions moved from the page header onto the panels.
 // 0102-DEF: the source toolbar's six slots; actions that cannot apply are hidden.
@@ -34,6 +35,15 @@ describe('Panel actions (0085 E5, 0102)', () => {
     get dragMode() { return dragMode$.value; },
     cycleDragMode: vi.fn().mockName('cycleDragMode')
   };
+  // 0104-CHG: the signed-in identity, for the fragment's lock.
+  const accessTokens = {
+    userId$: new BehaviorSubject<number | null>(7),
+    mySessionId$: new BehaviorSubject<string | null>('session-mine'),
+    get userId() { return this.userId$.value; },
+    get sessionId() { return this.mySessionId$.value; }
+  };
+  const lock = (userId: number, sessionId: string) =>
+    ({ lockUserId: userId, lockUserName: 'u', lockKnownAs: 'U', lockTimeStamp: 1, lockSessionId: sessionId });
   let commands: FragmentCommand[];
 
   beforeEach(async () => {
@@ -52,6 +62,7 @@ describe('Panel actions (0085 E5, 0102)', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: ModelContext, useValue: modelContext },
+        { provide: AccessTokenService, useValue: accessTokens },
         FragmentActionsService
       ]
     }).compileComponents();
@@ -170,6 +181,46 @@ describe('Panel actions (0085 E5, 0102)', () => {
       actions.modifierHeld = false;
       await refresh(fixture);
       expect(modeButton(fixture)?.textContent).toContain('Image');
+    });
+
+    it('hides the marquee actions while another session holds the fragment lock (0104)', async () => {
+      selectedFragment$.next({ ...marqueeFragment, lock: lock(8, 'session-other') });
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Remove marquee')).toBeNull();
+      expect(button(fixture, 'Add fragment')).not.toBeNull();
+
+      // Another window of the same user is another session.
+      selectedFragment$.next({ ...marqueeFragment, lock: lock(7, 'session-other-window') });
+      await refresh(fixture);
+      expect(button(fixture, 'Remove marquee')).toBeNull();
+
+      selectedFragmentMarquee$.next(null);
+      await refresh(fixture);
+      expect(button(fixture, 'Add marquee')).toBeNull();
+
+      // Free again (the Responder publishes the fragment unlocked): offered again.
+      selectedFragment$.next({ ...marqueeFragment, lock: null });
+      await refresh(fixture);
+      expect(button(fixture, 'Add marquee')).not.toBeNull();
+    });
+
+    it('offers the marquee actions when this session holds the lock (0104)', async () => {
+      selectedFragment$.next({ ...marqueeFragment, lock: lock(7, 'session-mine') });
+      const fixture = await render(SourceHostComponent);
+      expect(button(fixture, 'Remove marquee')).not.toBeNull();
+    });
+
+    it('shows a chosen Marquee mode as Image while another session holds the lock (0104)', async () => {
+      dragMode$.next('marquee');
+      selectedFragment$.next({ ...marqueeFragment, lock: lock(8, 'session-other') });
+      const fixture = await render(SourceHostComponent);
+      expect(modeButton(fixture)?.textContent).toContain('Image');
+      modeButton(fixture)!.click();
+      expect(modelContext.cycleDragMode).toHaveBeenLastCalledWith(false);
+
+      selectedFragment$.next({ ...marqueeFragment, lock: null });
+      await refresh(fixture);
+      expect(modeButton(fixture)?.textContent).toContain('Marquee');
     });
 
     it('sends the actions and view events', async () => {

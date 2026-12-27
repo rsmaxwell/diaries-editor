@@ -20,11 +20,6 @@ export class AlertBuilder {
         return this;
     }
 
-    dump(dump: any) {
-        this.alert.dump = dump;
-        return this;
-    }
-
     build(): Alert {
         return this.alert;
     }

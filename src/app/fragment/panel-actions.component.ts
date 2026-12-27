@@ -11,6 +11,7 @@ import { FragmentActionsService, FragmentCommand } from './fragment-actions.serv
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { ImageFragmentReferenceComponent } from './image-fragment-reference.component';
 import { canAddMarquee, canRemoveMarquee, isMarqueeModifierKey, SourceSelection } from './source-action-rules';
+import { AccessTokenService } from '../user/token/accessTokenService';
 
 /*
  * 0085-FEAT E5 (owner 2026-12-22): the page actions live on the panel they act on, so in the narrow
@@ -185,6 +186,7 @@ export class SourceActionsComponent {
   constructor(
     private readonly modelContext: ModelContext,
     actionState: ImageFragmentActionStateService,
+    accessTokens: AccessTokenService,
     registry: MatIconRegistry,
     sanitizer: DomSanitizer,
     @Optional() private readonly actions: FragmentActionsService | null
@@ -196,11 +198,15 @@ export class SourceActionsComponent {
     this.dragMode$ = modelContext.dragMode$.pipe(startWith(modelContext.dragMode), observeOn(asapScheduler));
 
     // 0102-DEF: the same rules as the click handlers, from the selected fragment's own marquee.
+    // 0104-CHG: and the fragment's lock, which the marquee handlers need.
     const selection$: Observable<SourceSelection> = combineLatest([
       modelContext.selectedFragment$.pipe(startWith(null)),
       modelContext.selectedPage$.pipe(startWith(null)),
-      modelContext.selectedFragmentMarquee$.pipe(startWith(null))
-    ]).pipe(map(([fragment, page, fragmentMarquee]) => ({ fragment, page, fragmentMarquee })));
+      modelContext.selectedFragmentMarquee$.pipe(startWith(null)),
+      accessTokens.userId$.pipe(startWith(accessTokens.userId)),
+      accessTokens.mySessionId$.pipe(startWith(accessTokens.sessionId))
+    ]).pipe(map(([fragment, page, fragmentMarquee, userId, sessionId]) =>
+      ({ fragment, page, fragmentMarquee, me: { userId, sessionId } })));
 
     this.canCreateMarquee$ = selection$.pipe(
       map(canAddMarquee), distinctUntilChanged(), startWith(false), observeOn(asapScheduler)
@@ -221,9 +227,14 @@ export class SourceActionsComponent {
     this.modifierHeld = false;
   }
 
-  /** The mode shown: Marquee while the modifier is held (and the fragment has a marquee), else the chosen mode. */
+  /**
+   * The mode shown: Marquee while the modifier is held (and the marquee can be edited), else the chosen
+   * mode. 0104-CHG: a chosen Marquee mode shows (and acts) as Image while the marquee cannot be edited,
+   * for example while another session holds the fragment's lock, and returns when it can.
+   */
   displayedMode(mode: DragMode, marqueeAvailable: boolean, modifierHeld: boolean): DragMode {
-    return modifierHeld && marqueeAvailable ? 'marquee' : mode;
+    if (!marqueeAvailable) return mode === 'marquee' ? 'image' : mode;
+    return modifierHeld ? 'marquee' : mode;
   }
 
   modeLabel(mode: DragMode): string {

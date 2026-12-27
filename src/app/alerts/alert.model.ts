@@ -7,7 +7,6 @@ export class Alert {
     type: AlertType;
     message: string;
     autoClose: boolean;
-    dump!: string;
 
     constructor() {
         this.id = Alert.nextId++

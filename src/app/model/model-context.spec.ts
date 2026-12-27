@@ -206,6 +206,16 @@ describe('ModelContext drag mode (0102)', () => {
     expect(c.dragMode).toBe('image');
   });
 
+  it('cycles from a chosen Marquee mode as from Image while the marquee cannot be edited (0104)', () => {
+    const c = context();
+    c.setSwipeAvailable(true);
+    c.cycleDragMode(true); // Image
+    c.cycleDragMode(true); // Marquee
+    expect(c.dragMode).toBe('marquee');
+    c.cycleDragMode(false); // shown as Image, so the next is Swipe
+    expect(c.dragMode).toBe('swipe');
+  });
+
   it('defaults to Swipe in the pager and follows the zoom until the user chooses a mode', () => {
     const c = context();
     c.setSwipeAvailable(true);

@@ -23,6 +23,19 @@ describe('Source action rules (0102)', () => {
     expect(marqueeOfSelectedFragment(sel({ fragmentMarquee: { ...own, pageId: 23 } }))).toBeNull();
   });
 
+  it('offers neither while another session holds the fragment lock (0104)', () => {
+    const me = { userId: 7, sessionId: 'mine' };
+    const locked = (userId: number, sessionId: string) =>
+      ({ ...fragment, lock: { lockUserId: userId, lockUserName: null, lockKnownAs: null, lockTimeStamp: 1, lockSessionId: sessionId } });
+    expect(canRemoveMarquee(sel({ fragment: locked(8, 'theirs'), me }))).toBe(false);
+    expect(canAddMarquee(sel({ fragment: locked(8, 'theirs'), fragmentMarquee: null, me }))).toBe(false);
+    expect(canRemoveMarquee(sel({ fragment: locked(7, 'other-window'), me }))).toBe(false);
+    expect(canRemoveMarquee(sel({ fragment: locked(7, 'mine'), me }))).toBe(true);
+    expect(canAddMarquee(sel({ fragment: locked(7, 'mine'), fragmentMarquee: null, me }))).toBe(true);
+    // The marquee itself is still found (for display), only the actions are withheld.
+    expect(marqueeOfSelectedFragment(sel({ fragment: locked(8, 'theirs'), me }))).toBe(own);
+  });
+
   it('offers neither without a selected fragment on the page being shown', () => {
     for (const s of [sel({ fragment: null }), sel({ page: null }), sel({ page: { id: 23, diaryId: 11 } as any }),
                      sel({ fragment: { ...fragment, pageId: null } })]) {

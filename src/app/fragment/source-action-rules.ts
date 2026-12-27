@@ -2,6 +2,7 @@ import { Fragment, hasAuthoritativePage, PageOwnedFragment } from '../model/frag
 import { Marquee } from '../model/marquee';
 import { Diary } from '../model/diary';
 import { Page } from '../model/page';
+import { isLockedByAnotherSession, LockIdentity } from './fragment-lock-rules';
 
 /**
  * 0102-DEF: the rules that decide when a source-page action applies. The panel buttons and the
@@ -11,11 +12,15 @@ import { Page } from '../model/page';
  * `fragmentMarquee` is the selected fragment's marquee as found in the current page's marquees
  * (ModelContext.selectedFragmentMarquee$), not the separately selected marquee. It therefore does
  * not depend on the order in which the fragment and marquee selections arrive (DESIGN.md R7).
+ *
+ * `me` is the signed-in user and session (0104-CHG): the marquee actions need the fragment's lock,
+ * so they are not offered while another session holds it.
  */
 export interface SourceSelection {
   fragment: Fragment | null | undefined;
   page: Page | null | undefined;
   fragmentMarquee: Marquee | null | undefined;
+  me?: LockIdentity | null;
 }
 
 /** The selected fragment belongs to the source page being shown. */
@@ -36,14 +41,23 @@ export function marqueeOfSelectedFragment(selection: SourceSelection): Marquee |
     : null;
 }
 
-/** Add marquee: the selected fragment is on this page and has no marquee yet. */
-export function canAddMarquee(selection: SourceSelection): boolean {
-  return selectedFragmentOnPage(selection) && marqueeOfSelectedFragment(selection) === null;
+/** 0104-CHG: another session holds the selected fragment's lock, so marquee edits would be refused. */
+export function selectedFragmentLockedElsewhere(selection: SourceSelection): boolean {
+  return isLockedByAnotherSession(selection.fragment, selection.me);
 }
 
-/** Remove marquee (and Marquee drag mode): the selected fragment has a marquee on this page. */
+/** Add marquee: the selected fragment is on this page, has no marquee yet and is not locked by another session. */
+export function canAddMarquee(selection: SourceSelection): boolean {
+  return selectedFragmentOnPage(selection) && marqueeOfSelectedFragment(selection) === null
+    && !selectedFragmentLockedElsewhere(selection);
+}
+
+/**
+ * Remove marquee (and Marquee drag mode): the selected fragment has a marquee on this page and is not
+ * locked by another session.
+ */
 export function canRemoveMarquee(selection: SourceSelection): boolean {
-  return marqueeOfSelectedFragment(selection) !== null;
+  return marqueeOfSelectedFragment(selection) !== null && !selectedFragmentLockedElsewhere(selection);
 }
 
 /** Add fragment (merged action): a page of the selected diary is shown. */

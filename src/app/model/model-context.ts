@@ -516,7 +516,9 @@ export class ModelContext {
     if (this.swipeAvailableSubject.value) order.push('swipe');
     order.push('image');
     if (marqueeAvailable) order.push('marquee');
-    const index = order.indexOf(this.dragModeSubject.value);
+    // 0104-CHG: a chosen Marquee mode shows as Image while the marquee cannot be edited; cycle from there.
+    const current = !marqueeAvailable && this.dragModeSubject.value === 'marquee' ? 'image' : this.dragModeSubject.value;
+    const index = order.indexOf(current);
     this.dragModeChosen = true;
     this.dragModeSubject.next(order[(index + 1) % order.length]);
   }

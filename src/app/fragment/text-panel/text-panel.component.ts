@@ -21,6 +21,7 @@ import { RefreshTokenService } from '../../user/token/refreshTokenService';
 import { HttpStatusCode } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { FragmentLockService } from '../fragment-lock.service';
+import { isLockActive, isLockHeldBy, LockIdentity } from '../fragment-lock-rules';
 import { ConfigService } from '../../config/config.service';
 import { buildLegacyImageBaseUrl, resolveLegacyFragmentHtml, restoreLegacyFragmentHtml } from '../../utilities/legacy-fragment-html.pipe';
 import { FragmentActionsComponent, FragmentImageReferenceComponent } from '../panel-actions.component';
@@ -773,19 +774,13 @@ export class TextPanelComponent implements OnInit, OnDestroy {
     return this.fragment?.lock?.lockUserId ?? null;
   }
 
+  /** 0104-CHG: the signed-in user and session, for the shared lock rules (fragment-lock-rules.ts). */
+  private get me(): LockIdentity {
+    return { userId: this.myUserId, sessionId: this.mySessionId };
+  }
+
   get isLockedByMe(): boolean {
-    const lock = this.fragment?.lock;
-
-    // console.log(`TextPanelComponent.isLockedByMe: lock: userId: ${lock!.lockUserId}, sessionId: ${lock!.lockSessionId}`);
-    // console.log(`TextPanelComponent.isLockedByMe: this: userId: ${this.myUserId}, sessionId: ${this.mySessionId}`);
-
-    return !!lock
-      && lock.lockUserId != null
-      && this.myUserId != null
-      && lock.lockUserId === this.myUserId
-      && lock.lockSessionId != null
-      && this.mySessionId != null
-      && lock.lockSessionId === this.mySessionId;
+    return isLockHeldBy(this.fragment?.lock, this.me);
   }
 
   get isLockedByOther(): boolean {
@@ -1177,19 +1172,10 @@ export class TextPanelComponent implements OnInit, OnDestroy {
   }
 
   private isLockedByMeFragment(f: Fragment): boolean {
-    const lock = f.lock;
-
-    return this.isLockActive(lock)
-      && this.myUserId != null
-      && this.mySessionId != null
-      && lock!.lockUserId === this.myUserId
-      && lock!.lockSessionId === this.mySessionId;
+    return isLockHeldBy(f.lock, this.me);
   }
 
   private isLockActive(lock: EditLockInfo | null | undefined): boolean {
-    return !!lock
-      && lock.lockUserId != null
-      && lock.lockSessionId != null
-      && lock.lockSessionId.trim() !== '';
+    return isLockActive(lock);
   }
 }

@@ -31,6 +31,7 @@ import { FragmentLockService } from '../fragment-lock.service';
 import { alertText } from '../../utilities/rpc-reason';
 import { SourceActionsComponent } from '../panel-actions.component';
 import { marqueeModifierHeld } from '../source-action-rules';
+import { isLockedByAnotherSession } from '../fragment-lock-rules';
 
 
 interface ResizeEdge {
@@ -114,6 +115,8 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
   private diary: Diary = Diary.default;
   private page: Page = Page.default;
   private editMarqueeMode = false;
+  /** 0104-CHG: the selected fragment, for its lock (marquee edits need it). */
+  private selectedFragment: Fragment | null = null;
   /** 0102-DEF: what a drag moves (the source toolbar's mode button). */
   private dragMode: DragMode = 'image';
 
@@ -225,6 +228,11 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       });
 
+    // 0104-CHG: the selected fragment's lock decides whether its marquee can be edited here.
+    this.modelContext.selectedFragment$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(fragment => { this.selectedFragment = fragment ?? null; });
+
     // 4) Selected marquee → mode
     this.modelContext.selectedMarquee$
       .pipe(
@@ -259,7 +267,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.editMarqueeMode = mode === 'marquee';
 
         if (this.pointerInteraction.lastPoint) {
-          this.calculateCursorStyle(this.pointerInteraction.lastPoint, this.editMarqueeMode);
+          this.calculateCursorStyle(this.pointerInteraction.lastPoint, this.marqueeEditRequested({ ctrlKey: false, altKey: false }));
         }
       });
 
@@ -370,7 +378,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     window.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerUpBound);
 
-    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
+    const isEditMarqueeMode = this.marqueeEditRequested(event);
     const pointerPosition = this.getPointerPosition(event);
 
     this.pointerInteraction.startPoint = pointerPosition;
@@ -497,7 +505,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
+    const isEditMarqueeMode = this.marqueeEditRequested(event);
     const pointerPosition = this.getPointerPosition(event);
 
     this.pointerInteraction.lastPoint = pointerPosition;
@@ -524,7 +532,7 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const pointerPosition = this.getPointerPosition(event);
-    const isEditMarqueeMode = marqueeModifierHeld(event) || this.editMarqueeMode;
+    const isEditMarqueeMode = this.marqueeEditRequested(event);
 
     this.pointerInteraction.lastPoint = pointerPosition;
     this.calculateCursorStyle(pointerPosition, isEditMarqueeMode);
@@ -1001,6 +1009,17 @@ export class ImageViewerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     return edges;
+  }
+
+  /**
+   * Marquee mode (chosen, or the modifier held) applies to a drag. 0104-CHG: not while another session
+   * holds the selected fragment's lock - the Responder would refuse the edit - so the drag pans instead,
+   * as the source toolbar shows Image then.
+   */
+  private marqueeEditRequested(event: { ctrlKey: boolean; altKey: boolean }): boolean {
+    if (!(marqueeModifierHeld(event) || this.editMarqueeMode)) return false;
+    const me = { userId: this.accessTokenService?.userId ?? null, sessionId: this.accessTokenService?.sessionId ?? null };
+    return !isLockedByAnotherSession(this.selectedFragment, me);
   }
 
   // Get the mouse position relative to the SVG element in screen/pixel space.

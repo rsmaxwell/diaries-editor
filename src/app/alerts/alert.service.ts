@@ -26,29 +26,11 @@ export class AlertService {
             .build())
     }
 
-    infoDump(message: string, data: string) {
-        this.publish(new AlertBuilder()
-            .type(AlertType.Info)
-            .message(message)
-            .autoClose(true)
-            .dump(data)
-            .build());
-    }
-
     error(message: string) {
         this.publish(new AlertBuilder()
             .type(AlertType.Error)
             .message(message)
             .autoClose(true)
-            .build());
-    }
-
-    errorDump(message: string, dump: any) {
-        this.publish(new AlertBuilder()
-            .type(AlertType.Error)
-            .message(message)
-            .autoClose(true)
-            .dump(dump)
             .build());
     }
 
