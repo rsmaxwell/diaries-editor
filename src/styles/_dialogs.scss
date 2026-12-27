@@ -1,0 +1,68 @@
+@use 'tokens';
+
+// 0061-FEAT: the shared look of the Editor's dialogs (app/dialogs/dialog-frame.component.ts).
+// Global so that projected content and buttons are styled too.
+.diaries-dialog {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid tokens.$diaries-line;
+  border-radius: 0.5rem;
+  background: tokens.$diaries-surface;
+  color: tokens.$diaries-ink;
+  font: 15px/1.45 tokens.$diaries-font-ui;
+}
+
+.diaries-dialog__title {
+  margin: 0 0 0.75rem;
+  font: 600 1.15rem/1.25 tokens.$diaries-font-ui;
+}
+
+.diaries-dialog__body > p,
+.diaries-dialog__body p {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.diaries-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.diaries-dialog__actions:empty { display: none; }
+
+.diaries-dialog__actions > [dialogActions] { display: contents; }
+
+.diaries-dialog-button {
+  min-height: 40px;
+  padding: 0 1.1rem;
+  border: 1px solid tokens.$diaries-line;
+  border-radius: 20px;
+  background: tokens.$diaries-paper;
+  color: tokens.$diaries-ink;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: tokens.$diaries-selected; }
+  &:focus-visible { outline: 2px solid tokens.$diaries-focus; outline-offset: 2px; }
+  &:disabled { cursor: default; opacity: 0.55; }
+}
+
+.diaries-dialog-button--primary {
+  border-color: tokens.$diaries-accent;
+  background: tokens.$diaries-accent;
+  color: tokens.$diaries-surface;
+
+  &:hover:not(:disabled) { background: tokens.$diaries-accent-dark; }
+}
+
+.diaries-dialog-button--danger {
+  border-color: #a82020;
+  background: tokens.$diaries-surface;
+  color: #a82020;
+
+  &:hover:not(:disabled) { background: #fbeaea; }
+}

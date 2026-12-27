@@ -2,7 +2,7 @@
 
 :host { display: block; min-width: 0; color: tokens.$diaries-ink; }
 .annual-editor { max-width: 100%; padding: 0 1rem 1rem; }
-.annual-editor > h2 { margin: 0 0 0.4rem; }
+.annual-editor > h2 { margin: 0 0 0.4rem; font-family: tokens.$diaries-font-heading; }
 .annual-editor > div { margin-block: 0.65rem; }
 .annual-editor label { display: inline-block; margin: 0.4rem 0.65rem 0.4rem 0; }
 .annual-editor input, .annual-editor select { max-width: 100%; }
@@ -14,6 +14,8 @@
 .fragment-item:hover { border-top-color: tokens.$diaries-accent; box-shadow: inset 0.25rem 0 0 tokens.$diaries-accent; }
 .fragment-item.cdk-drag-animating { transition: transform 180ms cubic-bezier(0, 0, 0.2, 1); }
 .fragment-body { min-width: 0; padding: 0.8rem 1.1rem 1rem; }
+/* 0061-FEAT: diary text in the serif; labels and controls in the UI font. */
+.annual-editor ::ng-deep .annual-editor-preview { font-family: tokens.$diaries-font-reader; }
 .drag-handle { display: grid; width: 2.6rem; margin: 0; padding: 0; place-items: center;
   border: 0; border-right: 1px solid tokens.$diaries-line; border-radius: 0;
   background: tokens.$diaries-paper; color: tokens.$diaries-muted; cursor: grab;
@@ -44,7 +46,7 @@
 .annual-editor quill-editor { display: block; width: 100%; min-width: 0; margin: 0.4rem 0 0.8rem; }
 .annual-editor ::ng-deep .ql-toolbar { background: tokens.$diaries-paper; }
 .annual-editor ::ng-deep .ql-container { min-height: 12rem; font-size: 1rem; }
-.annual-editor ::ng-deep .ql-editor { min-height: 12rem; overflow-wrap: anywhere; }
+.annual-editor ::ng-deep .ql-editor { min-height: 12rem; overflow-wrap: anywhere; font-family: tokens.$diaries-font-reader; }
 .annual-editor-preview { overflow-wrap: anywhere; }
 .html-count { color: tokens.$diaries-muted; font-size: 0.8rem; margin: 0.2rem 0 0.7rem; }
 .html-count.over-limit { color: #a82020; font-weight: 700; }

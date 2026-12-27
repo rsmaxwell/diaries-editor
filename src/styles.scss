@@ -1,5 +1,6 @@
 @use 'app/theme';
 @use 'styles/tokens' as tokens;
+@use 'styles/dialogs';
 
 :root {
   @include tokens.emit-css-custom-properties();
@@ -35,7 +36,8 @@ app-root {
 body {
   margin: 0;
   overflow-x: hidden;
-  font-family: var(--diaries-font-reader);
+  // 0061-FEAT: the system UI font by default; diary content and its headings opt into the serif.
+  font-family: var(--diaries-font-ui);
   line-height: 1.5;
 }
 
@@ -88,7 +90,7 @@ a:hover {
   overflow: hidden;
 
   border: 1px solid var(--diaries-line);
-  border-radius: 5px;
+  border-radius: 0.5rem; // 0061-FEAT: as the other dialogs
   box-sizing: border-box;
   background: var(--diaries-surface);
   color: var(--diaries-ink);

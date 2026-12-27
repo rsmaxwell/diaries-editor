@@ -620,7 +620,11 @@ describe('FragmentComponent Remove marquee (0102-DEF)', () => {
     const h = harness(false);
     await h.component.onDeleteMarqueeClick();
     expect(h.dialog.open).toHaveBeenCalledTimes(1);
-    expect(h.dialog.open.mock.lastCall![1].data).toEqual({ fragmentId: 33, marqueeId: 44 });
+    // 0061-FEAT: the shared confirmation dialog.
+    const data = h.dialog.open.mock.lastCall![1].data;
+    expect(data.message).toContain('Remove marquee 44 from fragment 33?');
+    expect(data.choices.map((c: any) => [c.value, c.label, c.kind]))
+      .toEqual([[false, 'Cancel', 'cancel'], [true, 'Remove marquee', 'danger']]);
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
   });
 
@@ -857,7 +861,11 @@ describe('FragmentComponent Image reference editing workflow', () => {
 
     expect(h.fragmentLockService.lockFragmentForEdit).not.toHaveBeenCalled();
     const [, options] = vi.mocked(h.dialog.open).mock.lastCall!;
-    expect(options.data).toEqual({ fragmentId: 84, imageId: 101, hasLink: false });
+    // 0061-FEAT: the shared confirmation dialog; no link, so no link paragraph.
+    expect(options.data.title).toBe('Clear Image?');
+    expect(options.data.message).toEqual(['Remove Image 101 from fragment 84? '
+      + 'The fragment will remain and the reusable Image will stay in the catalogue.']);
+    expect(options.data.choices.at(-1)).toEqual({ value: true, label: 'Clear Image', kind: 'primary' });
     expect(options.autoFocus).toBe('first-tabbable');
     expect(options.restoreFocus).toBe(true);
 

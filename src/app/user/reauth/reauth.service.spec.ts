@@ -13,7 +13,7 @@ describe('ReauthService (0070 E3)', () => {
   });
 
   it('opens one dialog and stays on the page when the same user signs in again', async () => {
-    dialog.open.mockReturnValue({ afterClosed: () => of('signed-in') });
+    dialog.open.mockReturnValue({ closed: of('signed-in') });
     const service = new ReauthService(router as any, dialog as any);
     const first = service.signInAgain(identity, '/diary/1');
     const second = service.signInAgain(identity, '/diary/1');
@@ -26,7 +26,7 @@ describe('ReauthService (0070 E3)', () => {
   });
 
   it('goes to the sign-in page for someone else', async () => {
-    dialog.open.mockReturnValue({ afterClosed: () => of('other-user') });
+    dialog.open.mockReturnValue({ closed: of('other-user') });
     const service = new ReauthService(router as any, dialog as any);
     expect(await service.signInAgain(identity, '/diary/1')).toBe(false);
     expect(router.navigate).toHaveBeenCalledWith(['/signin'], { queryParams: { returnUrl: '/diary/1' } });

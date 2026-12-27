@@ -1,10 +1,10 @@
 import { Component, Inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Subscription } from 'rxjs';
+import { DialogFrameComponent } from '../../dialogs/dialog-frame.component';
 import { Signin } from '../../model/signin';
 import { RpcService } from '../../mqtt/rpc.service';
 import { AccessTokenService } from '../token/accessTokenService';
@@ -20,16 +20,18 @@ export interface ReauthIdentity {
 
 export type ReauthResult = 'signed-in' | 'other-user';
 
+export const REAUTH_TITLE_ID = 'diaries-reauth-title';
+
 /** 0070-FEAT E3: sign the same user in again without leaving the editor. */
 @Component({
   selector: 'app-reauth-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  // 0061-FEAT: the CDK dialog and the shared dialog frame (was Angular Material's dialog).
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, DialogFrameComponent],
   template: `
-    <h2 mat-dialog-title>Sign in again</h2>
     <!-- [formGroup] makes Angular handle the submit; never a native (GET) form submission. -->
     <form [formGroup]="form" (ngSubmit)="submit()">
-      <mat-dialog-content>
+      <app-dialog-frame title="Sign in again" [titleId]="titleId">
         <p>Your session has ended. Sign in again as <strong>{{ data.knownAs || data.username }}</strong>
           to carry on. Your unsaved changes are kept.</p>
         <mat-form-field appearance="outline" class="reauth-password">
@@ -38,13 +40,13 @@ export type ReauthResult = 'signed-in' | 'other-user';
             autocomplete="current-password" required />
         </mat-form-field>
         @if (error) { <p class="reauth-error" role="alert">{{ error }}</p> }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" [disabled]="busy" (click)="otherUser()">Sign in as someone else</button>
-        <button mat-flat-button type="submit" [disabled]="busy || password.invalid">
-          {{ busy ? 'Signing in…' : 'Sign in' }}
-        </button>
-      </mat-dialog-actions>
+        <div dialogActions>
+          <button class="diaries-dialog-button" type="button" [disabled]="busy" (click)="otherUser()">Sign in as someone else</button>
+          <button class="diaries-dialog-button diaries-dialog-button--primary" type="submit" [disabled]="busy || password.invalid">
+            {{ busy ? 'Signing in…' : 'Sign in' }}
+          </button>
+        </div>
+      </app-dialog-frame>
     </form>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -55,11 +57,13 @@ export class ReauthDialogComponent implements OnDestroy {
   readonly form = new FormGroup({ password: this.password });
   busy = false;
   error: string | null = null;
+  /** The dialog is labelled by its title (ReauthService passes REAUTH_TITLE_ID). */
+  readonly titleId = REAUTH_TITLE_ID;
   private subscription?: Subscription;
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) readonly data: ReauthIdentity,
-    private readonly ref: MatDialogRef<ReauthDialogComponent, ReauthResult>,
+    @Inject(DIALOG_DATA) readonly data: ReauthIdentity,
+    private readonly ref: DialogRef<ReauthResult, ReauthDialogComponent>,
     private readonly rpc: RpcService,
     private readonly accessToken: AccessTokenService,
     private readonly refreshToken: RefreshTokenService,

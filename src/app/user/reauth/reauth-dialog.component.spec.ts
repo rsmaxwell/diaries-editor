@@ -1,6 +1,6 @@
 import { of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RpcError, RpcService } from '../../mqtt/rpc.service';
 import { AccessTokenService } from '../token/accessTokenService';
@@ -69,8 +69,8 @@ describe('ReauthDialogComponent (0070 E3)', () => {
       imports: [ReauthDialogComponent],
       providers: [
         provideNoopAnimations(),
-        { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
+        { provide: DIALOG_DATA, useValue: data },
+        { provide: DialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: RpcService, useValue: { signin$: () => of(reply(7)) } },
         { provide: AccessTokenService, useValue: { beginAuthentication: () => 1, authenticationGeneration: 1, setToken: () => {}, setUserInfo: () => {} } },
         { provide: RefreshTokenService, useValue: { setToken: () => {} } },

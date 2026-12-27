@@ -26,9 +26,8 @@ function isFragment(fragment: Fragment | null | undefined): fragment is Fragment
 }
 import { nextFragmentSequence } from './image-fragment-authoring';
 import { canAddFragment, marqueeOfSelectedFragment } from './source-action-rules';
-import { RemoveMarqueeConfirmationComponent } from './remove-marquee-confirmation.component';
+import { confirmation, openConfirmDialog } from '../dialogs/confirm-dialog.component';
 import { FragmentActionsService, FragmentCommand } from './fragment-actions.service';
-import { ClearImageConfirmationComponent } from './clear-image-confirmation.component';
 import { ImageFragmentActionStateService } from './image-fragment-action-state.service';
 import { imageFragmentAuthoringErrorMessage } from './image-fragment-authoring-errors';
 import { alertText } from '../utilities/rpc-reason';
@@ -629,16 +628,13 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
       }
 
       const sourceImageId = sourceFragment.imageId as number;
-      const confirmation = this.dialog.open<boolean>(ClearImageConfirmationComponent, {
-        data: { fragmentId: sourceFragment.id, imageId: sourceImageId, hasLink: !!sourceFragment.imageLinkUrl },
-        ariaLabelledBy: 'clear-image-title',
-        autoFocus: 'first-tabbable',
-        restoreFocus: true,
-        width: '440px',
-        maxWidth: '90vw'
-      });
+      // 0061-FEAT: the shared confirmation dialog. 0093-CHG: clearing the Image also clears its link.
+      const message = [`Remove Image ${sourceImageId} from fragment ${sourceFragment.id}? `
+        + 'The fragment will remain and the reusable Image will stay in the catalogue.'];
+      if (sourceFragment.imageLinkUrl) message.push("The fragment's link will be removed too, because a link needs an image.");
+      const clearConfirmation = openConfirmDialog(this.dialog, confirmation('Clear Image?', message, 'Clear Image'));
 
-      const confirmed = await firstValueFrom(confirmation.closed.pipe(take(1)));
+      const confirmed = await firstValueFrom(clearConfirmation.closed.pipe(take(1)));
       if (confirmed !== true) {
         return;
       }
@@ -930,16 +926,12 @@ export class FragmentComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const marqueeId = marquee!.id;
 
-    // 0102-DEF: Remove marquee asks first.
-    const confirmation = this.dialog.open<boolean>(RemoveMarqueeConfirmationComponent, {
-      data: { fragmentId: fragment.id, marqueeId },
-      ariaLabelledBy: 'remove-marquee-title',
-      autoFocus: 'first-tabbable',
-      restoreFocus: true,
-      width: '440px',
-      maxWidth: '90vw'
-    });
-    if ((await firstValueFrom(confirmation.closed.pipe(take(1)))) !== true) return;
+    // 0102-DEF: Remove marquee asks first (0061-FEAT: in the shared confirmation dialog).
+    const removeConfirmation = openConfirmDialog(this.dialog, confirmation(
+      'Remove marquee?',
+      `Remove marquee ${marqueeId} from fragment ${fragment.id}? The fragment keeps its text; only its box on the source image is removed.`,
+      'Remove marquee', 'danger'));
+    if ((await firstValueFrom(removeConfirmation.closed.pipe(take(1)))) !== true) return;
 
     const locked = await this.fragmentLockService.lockFragmentForEdit(fragment.id);
     if (!locked) return;

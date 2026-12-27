@@ -1,7 +1,7 @@
 import type { Mock, MockedObject } from 'vitest';
 import { Location } from '@angular/common';
 import { DraftStore } from '../../drafts/draft-store';
-import { MatDialog } from '@angular/material/dialog';
+import { Dialog } from '@angular/cdk/dialog';
 import { Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { AlertService } from '../../alerts/alert.service';
@@ -12,7 +12,7 @@ import { SignOutChoice } from './sign-out-coordinator';
 
 describe('SignOutActionService', () => {
   let coordinator: EditorSignOutService;
-  let dialog: MockedObject<MatDialog>;
+  let dialog: MockedObject<Dialog>;
   let tokens: MockedObject<TokenRequestor>;
   let router: MockedObject<Router>;
   let alerts: MockedObject<AlertService>;
@@ -31,8 +31,8 @@ describe('SignOutActionService', () => {
       releaseLocks: async () => { events.push('unlock'); }, resume: () => { events.push('resume'); }
     });
     dialog = {
-      open: vi.fn().mockName('MatDialog.open')
-    } as unknown as MockedObject<MatDialog>;
+      open: vi.fn().mockName('Dialog.open')
+    } as unknown as MockedObject<Dialog>;
     tokens = {
       endSession: vi.fn().mockName('TokenRequestor.endSession')
     } as unknown as MockedObject<TokenRequestor>;
@@ -54,7 +54,7 @@ describe('SignOutActionService', () => {
   });
 
   function choose(choice: SignOutChoice | undefined) {
-    dialog.open.mockReturnValue({ afterClosed: () => of(choice) } as any);
+    dialog.open.mockReturnValue({ closed: of(choice) } as any);
   }
 
   it('signs out a clean editor without prompting and navigates after cleanup', async () => {
@@ -103,7 +103,7 @@ describe('SignOutActionService', () => {
   it('rejects duplicate requests while the dialog is open', async () => {
     dirty = true;
     const reply = new Subject<SignOutChoice>();
-    dialog.open.mockReturnValue({ afterClosed: () => reply } as any);
+    dialog.open.mockReturnValue({ closed: reply } as any);
     const pending = action.requestSignOut();
     await Promise.resolve();
     expect(await action.requestSignOut()).toBe(false);

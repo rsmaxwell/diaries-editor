@@ -1,8 +1,8 @@
 import { Injectable, Optional } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { Dialog } from '@angular/cdk/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ReauthDialogComponent, ReauthIdentity, ReauthResult } from './reauth-dialog.component';
+import { REAUTH_TITLE_ID, ReauthDialogComponent, ReauthIdentity, ReauthResult } from './reauth-dialog.component';
 
 /**
  * 0070-FEAT E3 (owner decision D1): when the session ends involuntarily (a failed token
@@ -14,7 +14,7 @@ import { ReauthDialogComponent, ReauthIdentity, ReauthResult } from './reauth-di
 export class ReauthService {
   private pending: Promise<boolean> | null = null;
 
-  constructor(private readonly router: Router, @Optional() private readonly dialog?: MatDialog) {}
+  constructor(private readonly router: Router, @Optional() private readonly dialog?: Dialog) {}
 
   get inProgress(): boolean {
     return this.pending !== null;
@@ -27,14 +27,17 @@ export class ReauthService {
       void this.router.navigate(['/signin'], { queryParams: { returnUrl } });
       return Promise.resolve(false);
     }
-    const ref = this.dialog.open<ReauthDialogComponent, ReauthIdentity, ReauthResult>(ReauthDialogComponent, {
+    // 0061-FEAT: the CDK dialog with the shared frame (was Angular Material's dialog).
+    const ref = this.dialog.open<ReauthResult, ReauthIdentity, ReauthDialogComponent>(ReauthDialogComponent, {
       data: identity,
       disableClose: true,
       autoFocus: 'first-tabbable',
       restoreFocus: true,
+      ariaLabelledBy: REAUTH_TITLE_ID,
+      width: 'min(28rem, 92vw)',
       panelClass: 'reauth-dialog'
     });
-    this.pending = firstValueFrom(ref.afterClosed(), { defaultValue: undefined }).then(result => {
+    this.pending = firstValueFrom(ref.closed, { defaultValue: undefined }).then(result => {
       this.pending = null;
       if (result === 'signed-in') return true;
       void this.router.navigate(['/signin'], { queryParams: { returnUrl } });

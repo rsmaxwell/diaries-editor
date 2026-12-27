@@ -1,6 +1,6 @@
 import { Component, DestroyRef, EventEmitter, Inject, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DeleteImageConfirmationComponent } from './delete-image-confirmation.component';
+import { confirmation, openConfirmDialog } from '../dialogs/confirm-dialog.component';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CommonModule, DatePipe } from '@angular/common';
 
@@ -82,12 +82,12 @@ export class FilesListDialogComponent implements OnInit {
     const request = { name: file.name, subdir: this.subdirPath.replace(/^\/+/, '') };
     this.confirmingDeletion = true;
     this.deleteImageRequested.emit(request);
-    const confirmation = this.dialogs.open<boolean>(DeleteImageConfirmationComponent, {
-      data: [request.subdir, request.name].filter(Boolean).join('/'),
-      ariaLabelledBy: 'delete-image-title', autoFocus: 'first-tabbable', width: '420px', maxWidth: '90vw'
-    });
-    const unregister = this.destroyRef.onDestroy(() => confirmation.close());
-    confirmation.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+    const path = [request.subdir, request.name].filter(Boolean).join('/');
+    const deletion = openConfirmDialog(this.dialogs, confirmation(
+      'Delete image?', `Delete “${path}”? This removes the image file and its catalogue entry.`, 'Delete image', 'danger'),
+      { width: '420px' });
+    const unregister = this.destroyRef.onDestroy(() => deletion.close());
+    deletion.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       unregister();
       this.confirmingDeletion = false;
       if (confirmed !== true) return;

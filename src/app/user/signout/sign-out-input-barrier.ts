@@ -1,5 +1,5 @@
 /** Temporarily prevent new user interaction with the Editor. The confirmation
- * dialog is rendered outside app-root by Angular Material and must use the
+ * dialog is rendered outside app-root by the CDK dialog overlay and must use the
  * dedicated sign-out-confirmation marker. Existing pointer release/cancel
  * events remain available so an already-started drag can finish.
  */

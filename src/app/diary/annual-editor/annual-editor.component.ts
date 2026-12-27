@@ -9,6 +9,7 @@ import { TEXT_EDITOR_MODULES, blockInlineImageInsertion } from '../../fragment/q
 import { BehaviorSubject, firstValueFrom, from, Subject, switchMap, take, takeUntil } from 'rxjs';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { FileSelection, FilesListDialogComponent } from '../../files-list-dialog/files-list-dialog.component';
+import { confirmation, openConfirmDialog } from '../../dialogs/confirm-dialog.component';
 import { AnnualPlacement, annualTopicFilter, orderedAnnualFragments } from '../../model/annual-fragments';
 import { AddAnnualFragmentRequest } from '../../model/annual-fragment-request';
 import { Fragment } from '../../model/fragment';
@@ -646,7 +647,12 @@ export class AnnualEditorComponent implements OnChanges, OnDestroy {
   }
 
   async delete(fragment: Fragment): Promise<void> {
-    if (this.signOutSuspended || this.busy || this.editingId !== null || !confirm(`Delete annual Fragment ${fragment.id}?`)) return;
+    if (this.signOutSuspended || this.busy || this.editingId !== null || !this.dialog) return;
+    // 0061-FEAT: the shared confirmation dialog (was the browser's confirm()).
+    const ref = openConfirmDialog(this.dialog, confirmation(
+      'Delete fragment?', `Delete annual Fragment ${fragment.id}? This cannot be undone.`, 'Delete fragment', 'danger'));
+    if ((await firstValueFrom(ref.closed, { defaultValue: undefined })) !== true) return;
+    if (this.signOutSuspended || this.busy || this.editingId !== null) return;
     this.busy = true;
     let acquired = false;
     try {
